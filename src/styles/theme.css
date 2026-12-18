@@ -1,0 +1,92 @@
+/* Nibdown 全局主题变量与基础排版样式（纸墨极简风） */
+:root,
+:root[data-theme='light'] {
+  --nb-bg-canvas: #faf9f6;
+  --nb-bg-surface: #f3f1ec;
+  --nb-bg-elevated: #ffffff;
+  --nb-bg-hover: rgba(24, 24, 27, 0.05);
+  --nb-bg-active: rgba(24, 24, 27, 0.09);
+  --nb-text-primary: #1c1b18;
+  --nb-text-secondary: #5c5850;
+  --nb-text-muted: #8c867b;
+  --nb-border-subtle: rgba(28, 27, 24, 0.09);
+  --nb-border-strong: rgba(28, 27, 24, 0.18);
+  --nb-accent: #2f5e4e;
+  --nb-accent-soft: rgba(47, 94, 78, 0.11);
+  --nb-danger: #b43c32;
+  --nb-danger-soft: rgba(180, 60, 50, 0.1);
+  --nb-shadow-sm: 0 1px 2px rgba(20, 19, 16, 0.05);
+  --nb-shadow-md: 0 8px 24px rgba(20, 19, 16, 0.1);
+  --nb-radius-sm: 6px;
+  --nb-radius-md: 10px;
+  --nb-radius-lg: 14px;
+  --nb-viewport-height: 100dvh;
+  --nb-keyboard-offset: 0px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --nb-bg-canvas: #161614;
+  --nb-bg-surface: #1e1e1b;
+  --nb-bg-elevated: #252521;
+  --nb-bg-hover: rgba(245, 242, 235, 0.06);
+  --nb-bg-active: rgba(245, 242, 235, 0.11);
+  --nb-text-primary: #edeae2;
+  --nb-text-secondary: #aba69c;
+  --nb-text-muted: #78736a;
+  --nb-border-subtle: rgba(237, 234, 226, 0.09);
+  --nb-border-strong: rgba(237, 234, 226, 0.18);
+  --nb-accent: #6aa892;
+  --nb-accent-soft: rgba(106, 168, 146, 0.16);
+  --nb-danger: #e26d63;
+  --nb-danger-soft: rgba(226, 109, 99, 0.14);
+  --nb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --nb-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--nb-bg-canvas);
+  color: var(--nb-text-primary);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--nb-accent);
+  outline-offset: 1px;
+}
