@@ -30,9 +30,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -166,7 +163,8 @@ export function TopBar({
         role="tab"
         aria-selected={editorMode === 'wysiwyg'}
         className={cn(
-          'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2.5 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          isMobile ? 'px-2' : 'px-2.5',
           editorMode === 'wysiwyg'
             ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
             : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
@@ -180,7 +178,8 @@ export function TopBar({
         role="tab"
         aria-selected={editorMode === 'source'}
         className={cn(
-          'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2.5 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          isMobile ? 'px-2' : 'px-2.5',
           editorMode === 'source'
             ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
             : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
@@ -195,10 +194,10 @@ export function TopBar({
   if (isMobile) {
     return (
       <header className="flex h-12 min-h-12 select-none items-center justify-between gap-1.5 border-b border-border bg-sheet px-2">
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5">
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             onClick={onToggleNavigation}
             aria-label={i18n.toggleSidebar}
           >
@@ -206,7 +205,7 @@ export function TopBar({
           </Button>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             onClick={onCreateNote}
             aria-label={i18n.newNote}
           >
@@ -218,9 +217,9 @@ export function TopBar({
               type="button"
               onClick={onOpenTabSwitcher}
               aria-label={`${docName}, ${openTabCount}`}
-              className="flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 py-1 text-left outline-none transition-colors hover:bg-hover active:bg-active focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 text-left outline-none transition-colors hover:bg-hover active:bg-active focus-visible:ring-2 focus-visible:ring-ring/40"
             >
-              <span className="max-w-[96px] truncate text-[13.5px] font-semibold">
+              <span className="min-w-0 truncate text-[13.5px] font-semibold">
                 {docName}
               </span>
               {isDirty && (
@@ -237,7 +236,7 @@ export function TopBar({
             </button>
           ) : (
             <div className="flex min-w-0 items-center gap-1.5 px-1">
-              <span className="max-w-[108px] truncate text-[13.5px] font-semibold">
+              <span className="min-w-0 truncate text-[13.5px] font-semibold">
                 {docName || i18n.appName}
               </span>
               {isDirty && (
@@ -254,14 +253,15 @@ export function TopBar({
           )}
         </div>
 
-        <div className="flex min-w-0 items-center gap-1">
+        {/* 右侧固定不收缩，防止窄屏下模式切换器、保存图标与更多菜单被挤出视口 */}
+        <div className="flex shrink-0 items-center gap-0.5">
           {modeSwitcher}
           {docName &&
             (autoSave && hasDocPath && !readOnly ? (
               saveStatus === 'error' ? (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   onClick={onSave}
                   className="bg-danger-soft text-destructive hover:bg-destructive/15 hover:text-destructive"
                   aria-label={`${i18n.saveFailed}: ${i18n.retrySave}`}
@@ -271,7 +271,7 @@ export function TopBar({
               ) : saveStatus === 'saving' ? (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   disabled
                   aria-label={i18n.saving}
                 >
@@ -280,7 +280,7 @@ export function TopBar({
               ) : isDirty ? (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   onClick={onSave}
                   aria-label={i18n.saveNow}
                 >
@@ -289,7 +289,7 @@ export function TopBar({
               ) : (
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   disabled
                   aria-label={i18n.saved}
                 >
@@ -298,7 +298,7 @@ export function TopBar({
               )
             ) : (
               <Button
-                size="icon"
+                size="icon-sm"
                 onClick={onSave}
                 disabled={!isDirty || readOnly}
                 aria-label={i18n.save}
@@ -311,20 +311,24 @@ export function TopBar({
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 className="relative"
                 aria-label={i18n.moreActions}
               >
                 <MoreHorizontal className="size-4" />
                 {hasUnreadUpdate && (
                   <span
-                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-brand"
+                    className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-brand"
                     aria-hidden="true"
                   />
                 )}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[172px]">
+            <DropdownMenuContent
+              align="end"
+              collisionPadding={8}
+              className="min-w-[196px] max-h-[calc(100dvh-64px)] overflow-y-auto"
+            >
               <DropdownMenuItem onSelect={onImportNote}>
                 <Download />
                 <span>{i18n.importNote}</span>
@@ -343,46 +347,34 @@ export function TopBar({
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
 
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <ThemeIcon />
-                  <span>{i18n.themeMenu}</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={theme}
-                    onValueChange={(value) =>
-                      onSelectTheme(value as ThemePreference)
-                    }
-                  >
-                    {THEME_OPTIONS.map(({ value, icon: Icon }) => (
-                      <DropdownMenuRadioItem key={value} value={value}>
-                        <Icon />
-                        <span>{themeLabelMap[value]}</span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              {/* 移动端使用单层扁平单选组，避免横向二级子菜单在窄屏下被遮挡或难以触控 */}
+              <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={theme}
+                onValueChange={(value) =>
+                  onSelectTheme(value as ThemePreference)
+                }
+              >
+                {THEME_OPTIONS.map(({ value, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    <Icon />
+                    <span>{themeLabelMap[value]}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
 
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Languages />
-                  <span>{i18n.languageMenu}</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={locale}
-                    onValueChange={(value) => onSelectLocale(value as AppLocale)}
-                  >
-                    {LOCALE_OPTIONS.map(({ value }) => (
-                      <DropdownMenuRadioItem key={value} value={value}>
-                        <span>{localeLabelMap[value]}</span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              <DropdownMenuLabel>{i18n.languageMenu}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={locale}
+                onValueChange={(value) => onSelectLocale(value as AppLocale)}
+              >
+                {LOCALE_OPTIONS.map(({ value }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    <span>{localeLabelMap[value]}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
 
               <DropdownMenuSeparator />
               <UpdateMenuItems

@@ -706,6 +706,8 @@ export function EditorWorkspacePage() {
             fileTree={fileTree}
             activeDocPath={activeTab?.path ?? null}
             hasActiveDoc={activeTab !== null}
+            theme={theme}
+            locale={locale}
             onClose={() => setMobileDrawerOpen(false)}
             onSelectTab={setSidebarTab}
             onSelectHeading={handleSelectHeading}
@@ -726,6 +728,8 @@ export function EditorWorkspacePage() {
             onExportNote={() => {
               void actions.handleExportNote();
             }}
+            onSelectTheme={setTheme}
+            onSelectLocale={setLocale}
           />
 
           <MobileTabSwitcher
