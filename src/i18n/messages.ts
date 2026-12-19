@@ -80,6 +80,9 @@ export interface I18nMessages {
   fileAlreadyExistsError: string;
   invalidNameError: string;
   readOnlyError: string;
+  unsupportedExternalFileError: string;
+  externalFileTooLargeError: string;
+  externalFileReadFailedError: string;
   unknownError: string;
   exportedNotice: string;
   importedNotice: string;
@@ -201,6 +204,9 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     fileAlreadyExistsError: '同名文件或文件夹已存在，请更换名称。',
     invalidNameError: '名称不能为空或包含非法字符。',
     readOnlyError: '当前文件为只读状态，无法保存更改。',
+    unsupportedExternalFileError: '不支持打开该外部文件，仅支持 Markdown（.md / .markdown）或纯文本（.txt）文档。',
+    externalFileTooLargeError: '外部文件超过 10 MB 大小上限，无法导入。',
+    externalFileReadFailedError: '无法读取外部文件，请确认文件存在且授权未过期后重试。',
     unknownError: '操作未完成，请重试。',
     exportedNotice: '已成功导出笔记',
     importedNotice: '已导入到本地笔记空间',
@@ -320,6 +326,9 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     fileAlreadyExistsError: 'An item with this name already exists.',
     invalidNameError: 'Name cannot be empty or contain invalid characters.',
     readOnlyError: 'This file is read-only and cannot be modified.',
+    unsupportedExternalFileError: 'Unsupported external file. Only Markdown (.md / .markdown) or plain text (.txt) files are supported.',
+    externalFileTooLargeError: 'External file exceeds the 10 MB size limit.',
+    externalFileReadFailedError: 'Failed to read the external file. Please ensure it is accessible and try again.',
     unknownError: 'Action could not be completed. Please try again.',
     exportedNotice: 'Note exported successfully',
     importedNotice: 'Imported into local notes',

@@ -169,4 +169,8 @@ export const tauriStorageAdapter: StorageAdapter = {
   takePendingOpenFile() {
     return invokeSafe<string | null>('take_pending_open_file');
   },
+
+  consumePendingExternalOpen() {
+    return invokeSafe<DocumentPayload | null>('consume_pending_external_open');
+  },
 };

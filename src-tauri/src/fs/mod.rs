@@ -67,6 +67,98 @@ pub fn ensure_markdown_filename(name: &str) -> AppResult<String> {
     }
 }
 
+/// 规范化外部导入的 Markdown 文件名：清理非法字符并将 `.txt`/无后缀统一归一化为 `.md`
+pub fn normalize_imported_markdown_filename(raw_name: &str) -> String {
+    let segment = raw_name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(raw_name)
+        .trim();
+
+    let forbidden = ['/', '\\', '\0', '<', '>', ':', '"', '|', '?', '*'];
+    let sanitized: String = segment
+        .chars()
+        .map(|c| {
+            if forbidden.contains(&c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+
+    let cleaned = sanitized.trim().trim_matches('.');
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        return "imported.md".to_string();
+    }
+
+    let path = Path::new(cleaned);
+    let ext = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase());
+    let stem = path
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("")
+        .trim()
+        .trim_matches('.');
+
+    match ext.as_deref() {
+        Some("md") | Some("markdown") if !stem.is_empty() => cleaned.to_string(),
+        Some("txt") if !stem.is_empty() => format!("{stem}.md"),
+        _ => format!("{cleaned}.md"),
+    }
+}
+
+/// 将外部 Markdown 内容导入指定根目录：同名且内容完全一致时复用已有文件，异内容则递增命名防覆盖
+pub fn import_markdown_with_dedupe(
+    root: &Path,
+    suggested_name: &str,
+    content: &str,
+) -> AppResult<DocumentPayload> {
+    if !root.is_dir() {
+        return Err(AppError::NotFound(to_clean_path_string(root)));
+    }
+
+    let base_name = normalize_imported_markdown_filename(suggested_name);
+    let base_path = Path::new(&base_name);
+    let stem = base_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("imported")
+        .to_string();
+    let ext = base_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("md")
+        .to_string();
+
+    let mut index = 0usize;
+    loop {
+        let candidate = if index == 0 {
+            root.join(&base_name)
+        } else {
+            root.join(format!("{stem}-{index}.{ext}"))
+        };
+
+        if !candidate.exists() {
+            atomic_write_text(&candidate, content)?;
+            return read_markdown_document(&candidate);
+        }
+
+        if candidate.is_file() {
+            if let Ok(existing_content) = fs::read_to_string(&candidate) {
+                if existing_content == content {
+                    return read_markdown_document(&candidate);
+                }
+            }
+        }
+
+        index += 1;
+    }
+}
+
 /// 递归扫描工作区目录树：跳过 `.git`、`node_modules` 及隐藏目录，仅保留 `.md`/`.markdown` 与非空目录
 pub fn scan_workspace_tree(root: &Path) -> AppResult<Vec<WorkspaceNode>> {
     if !root.is_dir() {
@@ -343,5 +435,54 @@ mod tests {
         let mut reset = fs::metadata(&file).unwrap().permissions();
         reset.set_readonly(false);
         fs::set_permissions(&file, reset).unwrap();
+    }
+
+    #[test]
+    fn normalizes_imported_markdown_filenames() {
+        assert_eq!(normalize_imported_markdown_filename("note.md"), "note.md");
+        assert_eq!(
+            normalize_imported_markdown_filename("GUIDE.MARKDOWN"),
+            "GUIDE.MARKDOWN"
+        );
+        assert_eq!(normalize_imported_markdown_filename("memo.txt"), "memo.md");
+        assert_eq!(normalize_imported_markdown_filename("MEMO.TXT"), "MEMO.md");
+        assert_eq!(normalize_imported_markdown_filename("README"), "README.md");
+        assert_eq!(
+            normalize_imported_markdown_filename("dir/sub:name*.txt"),
+            "sub_name_.md"
+        );
+        assert_eq!(normalize_imported_markdown_filename("..."), "imported.md");
+        assert_eq!(normalize_imported_markdown_filename("   "), "imported.md");
+    }
+
+    #[test]
+    fn imports_markdown_with_content_dedupe_and_increment() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+
+        let first = import_markdown_with_dedupe(root, "plan.txt", "# Plan v1").unwrap();
+        assert_eq!(first.name, "plan.md");
+        assert_eq!(first.content, "# Plan v1");
+
+        // 同名且内容完全一致时直接复用，不产生 -1.md
+        let dup = import_markdown_with_dedupe(root, "plan.md", "# Plan v1").unwrap();
+        assert_eq!(dup.path, first.path);
+        assert_eq!(dup.name, "plan.md");
+        assert!(!root.join("plan-1.md").exists());
+
+        // 同名但内容不同时递增命名且保留原文件内容
+        let second = import_markdown_with_dedupe(root, "plan.md", "# Plan v2").unwrap();
+        assert_eq!(second.name, "plan-1.md");
+        assert_eq!(fs::read_to_string(root.join("plan.md")).unwrap(), "# Plan v1");
+        assert_eq!(
+            fs::read_to_string(root.join("plan-1.md")).unwrap(),
+            "# Plan v2"
+        );
+
+        // 与递增序列已有文件同内容时复用 plan-1.md，不产生 plan-2.md
+        let dup_second = import_markdown_with_dedupe(root, "plan.md", "# Plan v2").unwrap();
+        assert_eq!(dup_second.path, second.path);
+        assert_eq!(dup_second.name, "plan-1.md");
+        assert!(!root.join("plan-2.md").exists());
     }
 }

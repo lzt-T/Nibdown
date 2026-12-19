@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::error::{AppError, AppResult};
 use crate::fs::{
-    atomic_write_text, ensure_markdown_filename, read_markdown_document, to_clean_path_string,
+    atomic_write_text, import_markdown_with_dedupe, read_markdown_document, to_clean_path_string,
     DocumentPayload,
 };
 use crate::state::AppState;
@@ -70,7 +70,7 @@ pub fn save_document_as(
     read_markdown_document(&authorized)
 }
 
-/// 将外部导入的 Markdown 内容保存到移动端本地文档空间（避开同名冲突）
+/// 将外部导入的 Markdown 内容保存到移动端本地文档空间（同内容去重、异内容递增命名）
 #[tauri::command]
 pub fn import_markdown_to_mobile_root(
     suggested_name: String,
@@ -80,29 +80,14 @@ pub fn import_markdown_to_mobile_root(
     let root = state
         .mobile_docs_root()?
         .ok_or_else(|| AppError::Internal("移动端文档空间尚未初始化".to_string()))?;
-    let base_name = ensure_markdown_filename(&suggested_name)?;
-    let mut candidate = root.join(&base_name);
-    if candidate.exists() {
-        let stem = candidate
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("note")
-            .to_string();
-        let ext = candidate
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("md")
-            .to_string();
-        let mut index = 1usize;
-        loop {
-            let next = root.join(format!("{stem}-{index}.{ext}"));
-            if !next.exists() {
-                candidate = next;
-                break;
-            }
-            index += 1;
-        }
-    }
-    atomic_write_text(&candidate, &content)?;
-    read_markdown_document(&candidate)
+    import_markdown_with_dedupe(&root, &suggested_name, &content)
+}
+
+/// 消费 Android 外部打开/分享暂存的 Markdown 文件（桌面端返回 `None`）
+#[tauri::command]
+pub fn consume_pending_external_open(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<DocumentPayload>> {
+    crate::external_open::consume_pending_external_open(&app, &state)
 }

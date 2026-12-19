@@ -25,6 +25,10 @@ The system SHALL manage open Markdown documents as permanent tabs, preserving ea
 - **WHEN** the user closes the currently active tab while other tabs remain open
 - **THEN** the system activates the nearest adjacent tab (preferring the next tab or the previous tab when closing the last tab), or enters the empty state when no tabs remain
 
+#### Scenario: Android external open activates existing tab or opens a new permanent tab
+- **WHEN** Nibdown on Android completes importing an external document during cold launch (after session restoration) or warm resume
+- **THEN** the system activates the existing tab if a tab already matches the imported file path, or otherwise opens and activates a new permanent tab without discarding unsaved drafts in other open tabs
+
 ### Requirement: Desktop tray-integrated tab bar and interactions
 The system SHALL render a desktop tab bar on the tray surface fused above the floating editor sheet whenever at least one document is open, hiding it only in the empty state.
 

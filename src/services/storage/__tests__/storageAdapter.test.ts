@@ -80,4 +80,24 @@ describe('tauriStorageAdapter', () => {
       content: '# Guide',
     });
   });
+
+  it('consumes pending external open document and normalizes external error codes', async () => {
+    const { tauriStorageAdapter } = await import(
+      '@/services/storage/tauriStorageAdapter'
+    );
+    invokeMock.mockResolvedValueOnce(null);
+    await expect(tauriStorageAdapter.consumePendingExternalOpen()).resolves.toBeNull();
+    expect(invokeMock).toHaveBeenLastCalledWith('consume_pending_external_open', undefined);
+
+    for (const [code, message] of [
+      ['UNSUPPORTED_EXTERNAL_FILE', '不支持'],
+      ['EXTERNAL_FILE_TOO_LARGE', '超过 10 MB'],
+      ['EXTERNAL_FILE_READ_FAILED', '读取失败'],
+    ] as const) {
+      invokeMock.mockRejectedValueOnce({ code, message });
+      await expect(
+        tauriStorageAdapter.consumePendingExternalOpen(),
+      ).rejects.toMatchObject({ code, message });
+    }
+  });
 });

@@ -6,6 +6,7 @@ import type { AutoSaveController } from '@/hooks/useAutoSave';
 import type { RunWithGuardOptions } from '@/hooks/useDirtyGuard';
 import type { I18nMessages } from '@/i18n/messages';
 import { useI18n } from '@/i18n/useI18n';
+import { useMobileExternalOpen } from '@/pages/editor-workspace/hooks/useMobileExternalOpen';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
 import {
   normalizeDocPathKey,
@@ -29,6 +30,9 @@ export function translateStorageError(err: unknown, i18n: I18nMessages): string 
     READ_ONLY: i18n.readOnlyError,
     IMAGE_TOO_LARGE: i18n.imageTooLargeError,
     UNSUPPORTED_IMAGE: i18n.unsupportedImageError,
+    UNSUPPORTED_EXTERNAL_FILE: i18n.unsupportedExternalFileError,
+    EXTERNAL_FILE_TOO_LARGE: i18n.externalFileTooLargeError,
+    EXTERNAL_FILE_READ_FAILED: i18n.externalFileReadFailedError,
   };
   if (code && errorMap[code]) return errorMap[code];
   return err instanceof Error ? err.message : i18n.unknownError;
@@ -67,6 +71,7 @@ export function useWorkspaceActions(
 ) {
   const i18n = useI18n();
   const workspaceRoot = useWorkspaceStore((state) => state.workspaceRoot);
+  const isMobile = useWorkspaceStore((state) => state.isMobile);
   const setEnvironment = useWorkspaceStore((state) => state.setEnvironment);
   const setWorkspace = useWorkspaceStore((state) => state.setWorkspace);
   const setFileTree = useWorkspaceStore((state) => state.setFileTree);
@@ -317,7 +322,23 @@ export function useWorkspaceActions(
     ],
   );
 
+  const { consumeExternalFile } = useMobileExternalOpen({
+    isMobile,
+    isBootstrapped: () => bootstrappedRef.current,
+    getWorkspaceRoot: () => useWorkspaceStore.getState().workspaceRoot,
+    consumePendingExternalOpen: () =>
+      tauriStorageAdapter.consumePendingExternalOpen(),
+    refreshTree,
+    prepareDepartingTab,
+    switchToTab,
+    openDocument,
+    recordRecentFile,
+    formatStorageError,
+    showNotice,
+  });
+
   const bootstrapActionsRef = useRef({
+    consumeExternalFile,
     formatStorageError,
     loadDocumentByPath,
     pruneRecentPaths,
@@ -327,6 +348,7 @@ export function useWorkspaceActions(
     showNotice,
   });
   bootstrapActionsRef.current = {
+    consumeExternalFile,
     formatStorageError,
     loadDocumentByPath,
     pruneRecentPaths,
@@ -353,6 +375,8 @@ export function useWorkspaceActions(
           const initialDoc =
             mobileInit.defaultDocPath || findFirstMarkdownPath(mobileInit.tree);
           await latest.restoreSessionForWorkspace(mobileInit.rootPath, initialDoc);
+          if (!active) return;
+          await latest.consumeExternalFile();
           bootstrappedRef.current = true;
           return;
         }

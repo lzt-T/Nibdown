@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod error;
+pub mod external_open;
 pub mod fs;
 pub mod protocol;
 pub mod state;
@@ -63,7 +64,9 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
 
     #[cfg(target_os = "android")]
-    let app = app.plugin(updater::android::init_plugin());
+    let app = app
+        .plugin(updater::android::init_plugin())
+        .plugin(external_open::init_plugin());
 
     let app = app
         .setup(|app| {
@@ -102,6 +105,7 @@ pub fn run() {
             commands::document::save_document,
             commands::document::save_document_as,
             commands::document::import_markdown_to_mobile_root,
+            commands::document::consume_pending_external_open,
             commands::assets::save_local_image,
             commands::updater::get_app_version,
             commands::updater::check_for_update,

@@ -45,6 +45,15 @@ pub enum AppError {
 
     #[error("尚未配置更新验签公钥")]
     UpdateNotConfigured,
+
+    #[error("不支持的外部文件格式: {0}")]
+    UnsupportedExternalFile(String),
+
+    #[error("外部文件体积超出限制（最大 {max_mb} MB）")]
+    ExternalFileTooLarge { max_mb: usize },
+
+    #[error("无法读取外部文件: {0}")]
+    ExternalFileReadFailed(String),
 }
 
 /// 前端可消费的序列化错误载荷
@@ -73,6 +82,9 @@ impl AppError {
             Self::UpdateCancelled => "UPDATE_CANCELLED",
             Self::UpdateNotSupported(_) => "UPDATE_NOT_SUPPORTED",
             Self::UpdateNotConfigured => "UPDATE_NOT_CONFIGURED",
+            Self::UnsupportedExternalFile(_) => "UNSUPPORTED_EXTERNAL_FILE",
+            Self::ExternalFileTooLarge { .. } => "EXTERNAL_FILE_TOO_LARGE",
+            Self::ExternalFileReadFailed(_) => "EXTERNAL_FILE_READ_FAILED",
         }
     }
 }
