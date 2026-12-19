@@ -78,7 +78,7 @@ fn empty_error_response(status: StatusCode) -> Response<Vec<u8>> {
         .expect("valid error response")
 }
 
-/// 将 URI Path（如 Windows 下的 `/D:/notes/assets/a.png` 或 POSIX `/Users/...`）转换为本地路径字符串
+/// 将 URI Path（如 Windows 下的 `/D:/notes/assets/a.png` 或 POSIX `/home/...`、`//home/...`）转换为本地路径字符串
 fn normalize_uri_fs_path(uri_path: &str) -> String {
     let bytes = uri_path.as_bytes();
     if bytes.len() >= 4
@@ -88,6 +88,9 @@ fn normalize_uri_fs_path(uri_path: &str) -> String {
         && (bytes[3] == b'/' || bytes[3] == b'\\')
     {
         uri_path[1..].to_string()
+    } else if uri_path.starts_with("//") {
+        // Linux/macOS 下 convertFileSrc 将 `/home/...` 编码为 `/%2Fhome%2F...`，解码后折叠多余前导斜杠
+        format!("/{}", uri_path.trim_start_matches('/'))
     } else {
         uri_path.to_string()
     }
@@ -145,6 +148,55 @@ mod tests {
         assert!(matches!(
             resolve_authorized_image(&txt_uri_path, &state),
             Err(AppError::UnsupportedImage(_))
+        ));
+    }
+
+    #[test]
+    fn normalizes_windows_and_posix_uri_paths() {
+        assert_eq!(
+            normalize_uri_fs_path("/D:/notes/assets/a.png"),
+            "D:/notes/assets/a.png"
+        );
+        assert_eq!(
+            normalize_uri_fs_path("/home/alice/notes/assets/a.png"),
+            "/home/alice/notes/assets/a.png"
+        );
+        assert_eq!(
+            normalize_uri_fs_path("//home/alice/notes/assets/a.png"),
+            "/home/alice/notes/assets/a.png"
+        );
+        assert_eq!(
+            normalize_uri_fs_path("///var/tmp/pic.png"),
+            "/var/tmp/pic.png"
+        );
+    }
+
+    #[test]
+    fn serves_percent_encoded_uri_path() {
+        let workspace = TempDir::new().unwrap();
+        let assets = workspace.path().join("assets");
+        std::fs::create_dir_all(&assets).unwrap();
+        let valid_img = assets.join("encoded.png");
+        std::fs::write(&valid_img, [0x89, 0x50, 0x4E, 0x47]).unwrap();
+
+        let state = AppState::new();
+        state.set_workspace_root(Some(workspace.path())).unwrap();
+
+        // 模拟 Tauri convertFileSrc 对绝对路径中的 `/` 执行百分号编码（如 `/%2Fhome%2F...`）
+        let normalized_img = valid_img.to_string_lossy().replace('\\', "/");
+        let encoded_uri_path = format!("/{}", normalized_img.replace('/', "%2F"));
+        let (bytes, mime) = resolve_authorized_image(&encoded_uri_path, &state).unwrap();
+        assert_eq!(mime, "image/png");
+        assert_eq!(bytes, vec![0x89, 0x50, 0x4E, 0x47]);
+
+        // 百分号编码的 `..` 遍历仍须被拦截
+        let encoded_traversal = format!(
+            "/{}%2F..%2Fsecret.png",
+            assets.to_string_lossy().replace('\\', "/").replace('/', "%2F")
+        );
+        assert!(matches!(
+            resolve_authorized_image(&encoded_traversal, &state),
+            Err(AppError::PathNotAuthorized(_))
         ));
     }
 }

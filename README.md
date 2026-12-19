@@ -1,6 +1,6 @@
 # Nibdown
 
-Nibdown 是一款开源、轻量、本地优先（Local-First）的跨平台 Markdown 编辑器，基于 **Tauri 2.0 + React 18 + TypeScript + Rust** 构建，核心所见即所得编辑器基于 [`zt-react-milkdown`](https://github.com/lzt-T/zt-react-milkdown)，一套工程支持 **Windows、macOS、iOS 与 Android**。
+Nibdown 是一款开源、轻量、本地优先（Local-First）的跨平台 Markdown 编辑器，基于 **Tauri 2.0 + React 18 + TypeScript + Rust** 构建，核心所见即所得编辑器基于 [`zt-react-milkdown`](https://github.com/lzt-T/zt-react-milkdown)，一套工程支持 **Windows、macOS、Linux、iOS 与 Android**。
 
 ## 核心特性
 
@@ -37,6 +37,17 @@ src-tauri/src/
 - **Node.js** `>= 20` 与 **pnpm** `>= 9`
 - **Rust**（`rustup` / `rustc` / `cargo`）
 - **Windows**：Visual Studio（使用 C++ 的桌面开发）+ WebView2
+- **Linux**（推荐 Ubuntu 22.04 以获得更好的 glibc 兼容性）：
+  ```bash
+  sudo apt-get update
+  sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+  ```
+  - Fedora：需安装 `webkit2gtk4.1-devel`、`libappindicator-gtk3-devel`、`librsvg2-devel`、`patchelf` 等对应开发包
+  - Arch Linux：需安装 `webkit2gtk-4.1`、`libappindicator-gtk3`、`librsvg`、`patchelf` 等对应包
+  - Wayland + NVIDIA 显卡下若遇 WebKitGTK 4.1 白屏或渲染异常，可在启动前设置环境变量排查：
+    ```bash
+    WEBKIT_DISABLE_DMABUF_RENDERER=1 nibdown
+    ```
 - **Android**：Android SDK + Android NDK（推荐 27.x）+ JDK 17/21（如 Android Studio 自带 JBR），且需添加 Rust Android 编译目标：
   ```bash
   rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
@@ -60,13 +71,62 @@ cargo test --manifest-path src-tauri/Cargo.toml
 # 启动桌面端开发调试
 pnpm tauri dev
 
-# 构建桌面端安装包
+# 构建桌面端安装包（Windows: .exe/.msi，macOS: .dmg，Linux: .AppImage/.deb/.rpm）
 pnpm tauri build
+
+# Linux 仅构建 .deb 安装包
+pnpm tauri build --bundles deb
 
 # 启动 Android 调试 / 构建 APK
 pnpm tauri android dev
 pnpm tauri android build --debug --apk
 ```
+
+## 版本发布与自动打包
+
+推送语义化版本标签（`v*.*.*`，支持如 `v0.2.0-beta.1` 的预发布标签）时，GitHub Actions（[`.github/workflows/release.yml`](./.github/workflows/release.yml)）会自动并行构建 **Windows x64**、**macOS（Apple Silicon & Intel）**、**Linux x64（Ubuntu 22.04）** 与 **Android 已签名 Universal Release APK**，并挂载至同一条 **Draft GitHub Release**。Workflow 也支持通过 `workflow_dispatch` 传入已有 tag 手动重跑（幂等复用 Draft Release 并覆盖同名资产）。
+
+### 首次配置 Android 签名 Secrets
+
+在 GitHub 仓库的 **Settings -> Secrets and variables -> Actions** 中配置以下 4 个 Secrets（缺失任一项时发布工作流会在准备阶段快速失败）：
+
+1. 本地生成正式签名密钥（**请务必离线安全备份 `.keystore` 与密码，切勿提交到 Git 仓库；丢失后用户将无法覆盖升级旧版本**）：
+   ```bash
+   keytool -genkey -v -keystore nibdown-release.keystore -alias nibdown -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. 将 keystore 编码为单行 Base64：
+   - **macOS / Linux**：`base64 -w 0 nibdown-release.keystore`（macOS 可用 `base64 -i nibdown-release.keystore | tr -d '\n'`）
+   - **Windows PowerShell**：`[Convert]::ToBase64String([IO.File]::ReadAllBytes("nibdown-release.keystore"))`
+3. 添加 GitHub Secrets：
+   - `ANDROID_KEYSTORE_BASE64`：上一步生成的单行 Base64 字符串
+   - `ANDROID_KEYSTORE_PASSWORD`：keystore 密码
+   - `ANDROID_KEY_ALIAS`：密钥别名（上例为 `nibdown`）
+   - `ANDROID_KEY_PASSWORD`：密钥密码
+
+> 本地开发未设置上述环境变量时，`src-tauri/gen/android/app/build.gradle.kts` 会自动跳过 Release 签名配置，不影响本地 debug 构建。
+
+### 标准发版步骤
+
+```bash
+# 1. 统一更新 package.json、src-tauri/tauri.conf.json 与 src-tauri/Cargo.toml 的版本号
+node scripts/version-sync.mjs --set 0.2.0
+
+# 2. 校验三处版本号与目标 tag 是否一致
+node scripts/version-sync.mjs --check v0.2.0
+
+# 3. 提交版本变更并推送 tag 触发自动打包
+git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+git commit -m "chore: release v0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+工作流完成后，前往 GitHub Releases 页面核对 Draft Release 的自动生成更新日志与四端安装包是否齐全，确认无误后手动点击 **Publish release**。
+
+### 安装包注意事项
+
+- **Windows / macOS 免签安装包**：当前桌面端暂未接入代码签名与公证证书。Windows 首次运行可能提示 SmartScreen 警告；macOS 若提示“已损坏”或无法打开，可右键选择“打开”或在终端执行 `xattr -cr /Applications/Nibdown.app`。
+- **Android 预发布版本 `versionCode`**：Tauri 2 基于 `major.minor.patch` 推导 `versionCode`，因此同主/次/修订号的预发布 APK（如 `v0.2.0-beta.1`）与正式版（`v0.2.0`）可能产生相同 `versionCode` 而无法直接覆盖安装，建议测试后先卸载再安装正式版。
 
 ## 开源协议
 

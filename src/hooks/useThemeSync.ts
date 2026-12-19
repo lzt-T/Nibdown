@@ -10,10 +10,12 @@ export function useThemeSync(): void {
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
-    // 同步原生窗口主题（移动端或无窗口接口时安全忽略）
+    // 同步原生窗口主题（移动端、无窗口接口或 Linux 窗口管理器不支持时安全忽略）
     try {
       const win = getCurrentWindow();
-      void win.setTheme(theme === 'system' ? null : resolvedTheme);
+      void win.setTheme(theme === 'system' ? null : resolvedTheme).catch(() => {
+        // 部分 Linux 窗口管理器不支持动态切换原生窗口主题时静默降级
+      });
     } catch {
       // 非桌面窗口宿主环境忽略
     }

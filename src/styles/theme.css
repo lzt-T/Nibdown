@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Nibdown 全局主题变量与纸墨极简语义映射（兼容 macOS 11+ / iOS 14+ WebView） */
+/* Nibdown 全局主题变量与纸墨极简语义映射（兼容 macOS 11+ / Linux WebKitGTK 4.1+ / iOS 14+ WebView） */
 :root,
 :root[data-theme='light'] {
   --nb-bg-canvas: #faf9f6;
@@ -137,9 +137,15 @@
       -apple-system,
       BlinkMacSystemFont,
       'Segoe UI',
+      'Ubuntu',
+      'Cantarell',
+      'Noto Sans',
       'PingFang SC',
       'Hiragino Sans GB',
       'Microsoft YaHei',
+      'Noto Sans CJK SC',
+      'Source Han Sans SC',
+      'WenQuanYi Micro Hei',
       sans-serif;
     -webkit-font-smoothing: antialiased;
   }
