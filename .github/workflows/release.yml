@@ -319,6 +319,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -337,6 +338,7 @@ jobs:
             --assets-json "$RELEASE_JSON" \
             --sigs-dir "$SIGS_DIR" \
             --android-meta "${RUNNER_TEMP}/android-meta/android-meta.json" \
+            --download-base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" \
             --out-dir "$OUT_DIR"
 
           gh release upload "$TAG" \

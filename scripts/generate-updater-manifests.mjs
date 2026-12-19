@@ -34,6 +34,9 @@ const DESKTOP_PLATFORM_RULES = [
 // SHA-256 十六进制摘要格式校验（64 位小写或大写十六进制字符）
 const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/i;
 
+// GitHub Draft Release 临时资产链接特征（正式发布后会失效返回 404）
+const DRAFT_UNTAGGED_URL_PATTERN = /\/releases\/download\/untagged-/i;
+
 const HELP_TEXT = `用法:
   node scripts/generate-updater-manifests.mjs \\
     --version <version> \\
@@ -41,6 +44,7 @@ const HELP_TEXT = `用法:
     --sigs-dir <dir> \\
     --android-meta <path> \\
     --out-dir <dir> \\
+    [--download-base-url <url>] \\
     [--pub-date <iso8601>] \\
     [--notes-file <path>]
 
@@ -82,9 +86,33 @@ function normalizeAssets(rawAssets) {
 }
 
 /**
- * 从资产集合中查找唯一的匹配资产，缺失或存在歧义时抛出明确错误。
+ * 解析资产正式下载链接：优先使用显式传入的正式 tag 基础地址，并拦截 Draft 临时链接。
  */
-function findUniqueAsset(assets, predicate, label) {
+function resolveAssetDownloadUrl(asset, downloadBaseUrl = '') {
+  const trimmedBase =
+    typeof downloadBaseUrl === 'string' ? downloadBaseUrl.trim().replace(/\/+$/, '') : '';
+  if (trimmedBase) {
+    return {
+      url: `${trimmedBase}/${encodeURIComponent(asset.name)}`,
+      error: null,
+    };
+  }
+  if (!asset.url) {
+    return { url: '', error: `资产缺少下载 URL: ${asset.name}` };
+  }
+  if (DRAFT_UNTAGGED_URL_PATTERN.test(asset.url)) {
+    return {
+      url: '',
+      error: `检测到 Draft Release 临时下载链接（正式发布后会失效），请通过 --download-base-url 指定正式 tag 地址: ${asset.url}`,
+    };
+  }
+  return { url: asset.url, error: null };
+}
+
+/**
+ * 从资产集合中查找唯一的匹配资产，缺失、存在歧义或链接无效时抛出明确错误。
+ */
+function findUniqueAsset(assets, predicate, label, downloadBaseUrl = '') {
   const matches = assets.filter((asset) => predicate(asset.name));
   if (matches.length === 0) {
     return { asset: null, error: `缺少必需资产: ${label}` };
@@ -93,10 +121,11 @@ function findUniqueAsset(assets, predicate, label) {
     const names = matches.map((m) => m.name).join(', ');
     return { asset: null, error: `资产匹配不唯一 (${label}): ${names}` };
   }
-  if (!matches[0].url) {
-    return { asset: null, error: `资产缺少下载 URL: ${matches[0].name}` };
+  const resolved = resolveAssetDownloadUrl(matches[0], downloadBaseUrl);
+  if (resolved.error) {
+    return { asset: null, error: resolved.error };
   }
-  return { asset: matches[0], error: null };
+  return { asset: { ...matches[0], url: resolved.url }, error: null };
 }
 
 /**
@@ -108,6 +137,7 @@ export function generateDesktopManifest({
   pubDate = new Date().toISOString(),
   assets,
   signatures,
+  downloadBaseUrl = '',
 }) {
   const normalizedVersion = normalizeVersion(version);
   const normalizedAssets = normalizeAssets(assets);
@@ -116,7 +146,12 @@ export function generateDesktopManifest({
   const platforms = {};
 
   for (const rule of DESKTOP_PLATFORM_RULES) {
-    const { asset, error } = findUniqueAsset(normalizedAssets, rule.match, rule.label);
+    const { asset, error } = findUniqueAsset(
+      normalizedAssets,
+      rule.match,
+      rule.label,
+      downloadBaseUrl,
+    );
     if (error) {
       errors.push(error);
       continue;
@@ -163,6 +198,7 @@ export function generateAndroidManifest({
   pubDate = new Date().toISOString(),
   assets,
   androidMeta,
+  downloadBaseUrl = '',
 }) {
   const normalizedVersion = normalizeVersion(version);
   const normalizedAssets = normalizeAssets(assets);
@@ -192,7 +228,12 @@ export function generateAndroidManifest({
   if (!apkName) {
     errors.push('缺少 Android 元数据字段: apkName');
   } else {
-    const found = findUniqueAsset(normalizedAssets, (name) => name === apkName, `Android APK (${apkName})`);
+    const found = findUniqueAsset(
+      normalizedAssets,
+      (name) => name === apkName,
+      `Android APK (${apkName})`,
+      downloadBaseUrl,
+    );
     if (found.error) {
       errors.push(found.error);
     } else {
@@ -241,10 +282,25 @@ export function generateUpdaterManifests({
   assets,
   signatures,
   androidMeta,
+  downloadBaseUrl = '',
 }) {
   return {
-    latest: generateDesktopManifest({ version, notes, pubDate, assets, signatures }),
-    androidLatest: generateAndroidManifest({ version, notes, pubDate, assets, androidMeta }),
+    latest: generateDesktopManifest({
+      version,
+      notes,
+      pubDate,
+      assets,
+      signatures,
+      downloadBaseUrl,
+    }),
+    androidLatest: generateAndroidManifest({
+      version,
+      notes,
+      pubDate,
+      assets,
+      androidMeta,
+      downloadBaseUrl,
+    }),
   };
 }
 
@@ -260,6 +316,7 @@ function parseArgs(argv) {
     assetsJson: '',
     sigsDir: '',
     androidMeta: '',
+    downloadBaseUrl: '',
     outDir: '',
   };
 
@@ -278,6 +335,7 @@ function parseArgs(argv) {
       '--assets-json': 'assetsJson',
       '--sigs-dir': 'sigsDir',
       '--android-meta': 'androidMeta',
+      '--download-base-url': 'downloadBaseUrl',
       '--out-dir': 'outDir',
     };
     const field = valueFlagMap[arg];
@@ -344,6 +402,7 @@ function main() {
     assets: assetsRaw,
     signatures,
     androidMeta,
+    downloadBaseUrl: options.downloadBaseUrl,
   });
 
   const outDir = path.resolve(options.outDir);

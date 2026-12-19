@@ -250,4 +250,108 @@ describe('generate-updater-manifests', () => {
     expect(readFileSync(join(outDir, 'android-latest.json'), 'utf8')).toBe(firstAndroid);
     expect(JSON.parse(firstLatest).notes).toContain('Added auto-update');
   });
+
+  it('传入 downloadBaseUrl 时将 Draft 临时链接改写为正式 tag 下载链接（含 CLI）', () => {
+    const draftAssets = createSampleAssets().map((item) => ({
+      ...item,
+      url: item.url.replace('/v0.2.0/', '/untagged-de01adf7363f742a9b19/'),
+    }));
+    const downloadBaseUrl = 'https://github.com/lzt-T/Nibdown/releases/download/v0.3.0/';
+
+    const { latest, androidLatest } = generateUpdaterManifests({
+      version: 'v0.3.0',
+      notes: 'Release notes',
+      pubDate: SAMPLE_PUB_DATE,
+      assets: draftAssets,
+      signatures: createSampleSignatures(),
+      androidMeta: {
+        version: '0.3.0',
+        versionCode: 3000,
+        sha256: SAMPLE_SHA256,
+        size: 12345678,
+        apkName: 'Nibdown_0.2.0_android_universal.apk',
+      },
+      downloadBaseUrl,
+    });
+
+    for (const entry of Object.values(latest.platforms)) {
+      expect(entry.url).toContain('/releases/download/v0.3.0/');
+      expect(entry.url).not.toContain('untagged-');
+    }
+    expect(latest.platforms['windows-x86_64'].url).toBe(
+      'https://github.com/lzt-T/Nibdown/releases/download/v0.3.0/Nibdown_0.2.0_x64-setup.exe',
+    );
+    expect(androidLatest.url).toBe(
+      'https://github.com/lzt-T/Nibdown/releases/download/v0.3.0/Nibdown_0.2.0_android_universal.apk',
+    );
+
+    const { dir, sigsDir, outDir } = createTempFixture();
+    writeFileSync(
+      join(dir, 'release.json'),
+      JSON.stringify({ body: 'Draft release', assets: draftAssets }),
+      'utf8',
+    );
+    execFileSync(
+      process.execPath,
+      [
+        SCRIPT_PATH,
+        '--version',
+        'v0.3.0',
+        '--pub-date',
+        SAMPLE_PUB_DATE,
+        '--assets-json',
+        join(dir, 'release.json'),
+        '--sigs-dir',
+        sigsDir,
+        '--android-meta',
+        join(dir, 'android-meta.json'),
+        '--download-base-url',
+        downloadBaseUrl,
+        '--out-dir',
+        outDir,
+      ],
+      { encoding: 'utf8' },
+    );
+
+    const cliLatest = JSON.parse(readFileSync(join(outDir, 'latest.json'), 'utf8'));
+    const cliAndroid = JSON.parse(readFileSync(join(outDir, 'android-latest.json'), 'utf8'));
+    for (const entry of Object.values(cliLatest.platforms)) {
+      expect(entry.url).toContain('/releases/download/v0.3.0/');
+      expect(entry.url).not.toContain('untagged-');
+    }
+    expect(cliAndroid.url).toBe(
+      'https://github.com/lzt-T/Nibdown/releases/download/v0.3.0/Nibdown_0.2.0_android_universal.apk',
+    );
+  });
+
+  it('未传 downloadBaseUrl 且遇到 Draft untagged 临时链接时拒绝生成清单', () => {
+    const draftAssets = createSampleAssets().map((item) => ({
+      ...item,
+      url: item.url.replace('/v0.2.0/', '/untagged-de01adf7363f742a9b19/'),
+    }));
+
+    expect(() =>
+      generateDesktopManifest({
+        version: '0.3.0',
+        pubDate: SAMPLE_PUB_DATE,
+        assets: draftAssets,
+        signatures: createSampleSignatures(),
+      }),
+    ).toThrow(/Draft Release/);
+
+    expect(() =>
+      generateAndroidManifest({
+        version: '0.3.0',
+        pubDate: SAMPLE_PUB_DATE,
+        assets: draftAssets,
+        androidMeta: {
+          version: '0.3.0',
+          versionCode: 3000,
+          sha256: SAMPLE_SHA256,
+          size: 12345678,
+          apkName: 'Nibdown_0.2.0_android_universal.apk',
+        },
+      }),
+    ).toThrow(/Draft Release/);
+  });
 });
