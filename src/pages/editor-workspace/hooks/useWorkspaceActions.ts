@@ -3,10 +3,15 @@ import { listen } from '@tauri-apps/api/event';
 import { toast } from 'sonner';
 import type { FileActionModalState } from '@/components/FileActionDialog';
 import type { AutoSaveController } from '@/hooks/useAutoSave';
+import type { RunWithGuardOptions } from '@/hooks/useDirtyGuard';
 import type { I18nMessages } from '@/i18n/messages';
 import { useI18n } from '@/i18n/useI18n';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
-import { useDocumentStore } from '@/stores/documentStore';
+import {
+  normalizeDocPathKey,
+  selectActiveTab,
+  useDocumentStore,
+} from '@/stores/documentStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import type { EditorMode } from '@/types/document';
@@ -41,10 +46,24 @@ function findFirstMarkdownPath(nodes: WorkspaceNode[]): string | null {
   return null;
 }
 
-/** 封装工作区初始化、文件读写、导入导出与弹窗 CRUD 流程 */
+interface WorkspaceActionsHooks {
+  /** 切走当前激活标签前捕获其滚动位置 */
+  captureActiveScroll?: () => void;
+  /** 若 WYSIWYG 刚发生输入，等待其内部防抖输出落入 Store */
+  waitPendingWysiwygInput?: () => Promise<void>;
+}
+
+/** 封装工作区初始化、多标签切换/关闭/会话恢复、文件读写与弹窗 CRUD 流程 */
 export function useWorkspaceActions(
-  runWithGuard: (action: () => Promise<void> | void) => void,
-  autoSave: Pick<AutoSaveController, 'saveNow' | 'cancelPendingAutoSave'>,
+  runWithGuard: (
+    action: () => Promise<void> | void,
+    options?: RunWithGuardOptions,
+  ) => void,
+  autoSave: Pick<
+    AutoSaveController,
+    'saveNow' | 'flushTabAutoSave' | 'cancelPendingAutoSave'
+  >,
+  editorHooks?: WorkspaceActionsHooks,
 ) {
   const i18n = useI18n();
   const workspaceRoot = useWorkspaceStore((state) => state.workspaceRoot);
@@ -52,11 +71,28 @@ export function useWorkspaceActions(
   const setWorkspace = useWorkspaceStore((state) => state.setWorkspace);
   const setFileTree = useWorkspaceStore((state) => state.setFileTree);
 
-  const activeDoc = useDocumentStore((state) => state.activeDoc);
-  const editorMode = useDocumentStore((state) => state.editorMode);
+  const tabs = useDocumentStore((state) => state.tabs);
+  const activeTabId = useDocumentStore((state) => state.activeTabId);
   const openDocument = useDocumentStore((state) => state.openDocument);
   const openUntitled = useDocumentStore((state) => state.openUntitled);
+  const restoreLazyTabs = useDocumentStore((state) => state.restoreLazyTabs);
+  const hydrateTab = useDocumentStore((state) => state.hydrateTab);
+  const activateTab = useDocumentStore((state) => state.activateTab);
+  const closeTabs = useDocumentStore((state) => state.closeTabs);
+  const reorderTabs = useDocumentStore((state) => state.reorderTabs);
   const setEditorMode = useDocumentStore((state) => state.setEditorMode);
+  const setSourceEntrySnapshot = useDocumentStore(
+    (state) => state.setSourceEntrySnapshot,
+  );
+  const bumpSourceReturnKey = useDocumentStore(
+    (state) => state.bumpSourceReturnKey,
+  );
+  const updatePathsOnRename = useDocumentStore(
+    (state) => state.updatePathsOnRename,
+  );
+  const getTabIdsMatchingPath = useDocumentStore(
+    (state) => state.getTabIdsMatchingPath,
+  );
   const clearDocument = useDocumentStore((state) => state.clearDocument);
 
   const recordRecentWorkspace = usePreferencesStore(
@@ -68,13 +104,20 @@ export function useWorkspaceActions(
   const pruneRecentPaths = usePreferencesStore(
     (state) => state.pruneRecentPaths,
   );
+  const getTabSession = usePreferencesStore((state) => state.getTabSession);
+  const saveTabSession = usePreferencesStore((state) => state.saveTabSession);
 
-  const [sourceReturnKey, setSourceReturnKey] = useState(0);
   const [fileModal, setFileModal] = useState<FileActionModalState>(null);
   const [fileModalError, setFileModalError] = useState<string | null>(null);
   const [fileModalBusy, setFileModalBusy] = useState(false);
 
-  const sourceEntrySnapshotRef = useRef<string>('');
+  const bootstrappedRef = useRef(false);
+  const restoringSessionRef = useRef(false);
+  const hydratingIdsRef = useRef<Set<string>>(new Set());
+  const autoSaveRef = useRef(autoSave);
+  autoSaveRef.current = autoSave;
+  const editorHooksRef = useRef(editorHooks);
+  editorHooksRef.current = editorHooks;
 
   const showNotice = useCallback((text: string, isError = false) => {
     if (isError) {
@@ -97,65 +140,220 @@ export function useWorkspaceActions(
     [setFileTree],
   );
 
+  const persistCurrentTabSession = useCallback(
+    (wsRoot: string | null) => {
+      if (!bootstrappedRef.current || restoringSessionRef.current) return;
+      const state = useDocumentStore.getState();
+      const openPaths = state.tabs
+        .map((tab) => tab.path)
+        .filter((p): p is string => Boolean(p));
+      const activeTab = selectActiveTab(state);
+      saveTabSession(wsRoot, openPaths, activeTab?.path ?? null);
+    },
+    [saveTabSession],
+  );
+
+  /** 切走当前激活标签前捕获滚动位置、等待 WYSIWYG 微缓冲并在自动保存开启时后台静默 Flush */
+  const prepareDepartingTab = useCallback(async () => {
+    editorHooksRef.current?.captureActiveScroll?.();
+    await editorHooksRef.current?.waitPendingWysiwygInput?.();
+
+    const state = useDocumentStore.getState();
+    const departing = selectActiveTab(state);
+    if (
+      departing &&
+      departing.loaded &&
+      departing.path !== null &&
+      !departing.readOnly &&
+      departing.isDirty &&
+      departing.saveStatus !== 'error' &&
+      usePreferencesStore.getState().autoSave
+    ) {
+      // 后台静默 Flush，不阻塞标签切换交互
+      void autoSaveRef.current.flushTabAutoSave(departing.id);
+    }
+  }, []);
+
+  /** 若目标标签尚未从磁盘读取内容，则按需懒加载水合 */
+  const hydrateTabIfNeeded = useCallback(
+    async (tabId: string) => {
+      const tab = useDocumentStore.getState().tabs.find((item) => item.id === tabId);
+      if (!tab || tab.loaded || !tab.path) return;
+      if (hydratingIdsRef.current.has(tabId)) return;
+
+      hydratingIdsRef.current.add(tabId);
+      try {
+        const payload = await tauriStorageAdapter.readDocument(tab.path);
+        const stillExists = useDocumentStore
+          .getState()
+          .tabs.some((item) => item.id === tabId);
+        if (!stillExists) return;
+        hydrateTab(tabId, payload);
+        recordRecentFile(payload.path);
+      } catch (err) {
+        const detail = formatStorageError(err);
+        showNotice(`${i18n.tabLoadFailedError}: ${detail}`, true);
+        closeTabs([tabId]);
+        const fallbackActiveId = useDocumentStore.getState().activeTabId;
+        if (fallbackActiveId && fallbackActiveId !== tabId) {
+          hydratingIdsRef.current.delete(tabId);
+          void hydrateTabIfNeeded(fallbackActiveId);
+          return;
+        }
+      } finally {
+        hydratingIdsRef.current.delete(tabId);
+      }
+    },
+    [closeTabs, formatStorageError, hydrateTab, i18n.tabLoadFailedError, recordRecentFile, showNotice],
+  );
+
+  const switchToTab = useCallback(
+    async (tabId: string) => {
+      const state = useDocumentStore.getState();
+      const target = state.tabs.find((item) => item.id === tabId);
+      if (!target) return;
+      if (state.activeTabId === tabId) {
+        if (!target.loaded) await hydrateTabIfNeeded(tabId);
+        return;
+      }
+      await prepareDepartingTab();
+      activateTab(tabId);
+      void hydrateTabIfNeeded(tabId);
+    },
+    [activateTab, hydrateTabIfNeeded, prepareDepartingTab],
+  );
+
   const loadDocumentByPath = useCallback(
     async (targetPath: string) => {
+      if (!targetPath) return;
+      const targetKey = normalizeDocPathKey(targetPath);
+      const existing = useDocumentStore
+        .getState()
+        .tabs.find((tab) => tab.path !== null && normalizeDocPathKey(tab.path) === targetKey);
+
+      if (existing) {
+        await switchToTab(existing.id);
+        return;
+      }
+
       try {
         const payload = await tauriStorageAdapter.readDocument(targetPath);
+        await prepareDepartingTab();
         openDocument(payload);
-        setEditorMode('wysiwyg');
         recordRecentFile(payload.path);
       } catch (err) {
         showNotice(formatStorageError(err), true);
       }
     },
-    [openDocument, recordRecentFile, setEditorMode, showNotice, formatStorageError],
+    [formatStorageError, openDocument, prepareDepartingTab, recordRecentFile, showNotice, switchToTab],
+  );
+
+  /** 按工作区恢复持久化会话（过滤已删除路径并懒加载激活标签） */
+  const restoreSessionForWorkspace = useCallback(
+    async (wsRoot: string | null, fallbackDocPath: string | null) => {
+      restoringSessionRef.current = true;
+      try {
+        const session = getTabSession(wsRoot);
+        if (session && session.openPaths.length > 0) {
+          const existing = await tauriStorageAdapter.filterExistingPaths(
+            session.openPaths,
+          );
+          const existingSet = new Set(
+            existing.map((item) => normalizeDocPathKey(item)),
+          );
+          const validPaths = session.openPaths.filter((item) =>
+            existingSet.has(normalizeDocPathKey(item)),
+          );
+
+          if (validPaths.length > 0) {
+            const restoredActiveId = restoreLazyTabs(
+              validPaths,
+              session.activePath,
+            );
+            if (restoredActiveId) {
+              await hydrateTabIfNeeded(restoredActiveId);
+            }
+            return;
+          }
+        }
+
+        if (fallbackDocPath) {
+          clearDocument();
+          const payload = await tauriStorageAdapter.readDocument(fallbackDocPath);
+          openDocument(payload);
+          recordRecentFile(payload.path);
+        } else {
+          clearDocument();
+        }
+      } finally {
+        restoringSessionRef.current = false;
+      }
+    },
+    [clearDocument, getTabSession, hydrateTabIfNeeded, openDocument, recordRecentFile, restoreLazyTabs],
   );
 
   const openWorkspaceFolder = useCallback(
     async (rootPath: string) => {
       try {
+        const prevRoot = useWorkspaceStore.getState().workspaceRoot;
+        persistCurrentTabSession(prevRoot);
         const tree = await tauriStorageAdapter.openWorkspace(rootPath);
         setWorkspace(rootPath, tree);
         recordRecentWorkspace(rootPath);
         const firstDoc = findFirstMarkdownPath(tree);
-        if (firstDoc) {
-          await loadDocumentByPath(firstDoc);
-        } else {
-          clearDocument();
-        }
+        await restoreSessionForWorkspace(rootPath, firstDoc);
+        persistCurrentTabSession(rootPath);
       } catch (err) {
         showNotice(formatStorageError(err), true);
       }
     },
     [
-      clearDocument,
-      loadDocumentByPath,
+      formatStorageError,
+      persistCurrentTabSession,
       recordRecentWorkspace,
+      restoreSessionForWorkspace,
       setWorkspace,
       showNotice,
-      formatStorageError,
     ],
   );
 
-  // 启动引导：区分移动端沙盒初始化与桌面端历史记录校验
+  const bootstrapActionsRef = useRef({
+    formatStorageError,
+    loadDocumentByPath,
+    pruneRecentPaths,
+    restoreSessionForWorkspace,
+    setEnvironment,
+    setWorkspace,
+    showNotice,
+  });
+  bootstrapActionsRef.current = {
+    formatStorageError,
+    loadDocumentByPath,
+    pruneRecentPaths,
+    restoreSessionForWorkspace,
+    setEnvironment,
+    setWorkspace,
+    showNotice,
+  };
+
+  // 启动引导：严格仅在挂载时执行一次，避免依赖引用变化或切换语言导致标签反复重置
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
+      const latest = bootstrapActionsRef.current;
       try {
         const env = await tauriStorageAdapter.getAppEnvironment();
         if (!active) return;
-        setEnvironment(env.isMobile);
+        latest.setEnvironment(env.isMobile);
 
         if (env.isMobile) {
           const mobileInit = await tauriStorageAdapter.initMobileWorkspace();
           if (!active) return;
-          setWorkspace(mobileInit.rootPath, mobileInit.tree);
+          latest.setWorkspace(mobileInit.rootPath, mobileInit.tree);
           const initialDoc =
             mobileInit.defaultDocPath || findFirstMarkdownPath(mobileInit.tree);
-          if (initialDoc) {
-            const payload = await tauriStorageAdapter.readDocument(initialDoc);
-            if (active) openDocument(payload);
-          }
+          await latest.restoreSessionForWorkspace(mobileInit.rootPath, initialDoc);
+          bootstrappedRef.current = true;
           return;
         }
 
@@ -170,15 +368,20 @@ export function useWorkspaceActions(
           const existing = await tauriStorageAdapter.filterExistingPaths(
             candidatePaths,
           );
-          if (active) pruneRecentPaths(new Set(existing));
+          if (active) latest.pruneRecentPaths(new Set(existing));
         }
+
+        if (!active) return;
+        await latest.restoreSessionForWorkspace(null, null);
 
         const pendingFile = await tauriStorageAdapter.takePendingOpenFile();
         if (active && pendingFile) {
-          await loadDocumentByPath(pendingFile);
+          await latest.loadDocumentByPath(pendingFile);
         }
+        bootstrappedRef.current = true;
       } catch (err) {
-        if (active) showNotice(formatStorageError(err), true);
+        bootstrappedRef.current = true;
+        if (active) latest.showNotice(latest.formatStorageError(err), true);
       }
     };
 
@@ -186,30 +389,32 @@ export function useWorkspaceActions(
     return () => {
       active = false;
     };
-  }, [
-    loadDocumentByPath,
-    openDocument,
-    pruneRecentPaths,
-    setEnvironment,
-    setWorkspace,
-    showNotice,
-    formatStorageError,
-  ]);
+  }, []);
+
+  // 标签列表路径/顺序/激活路径变化时持久化当前工作区会话（不监听正文击键）
+  const sessionSignature = tabs
+    .map((tab) => tab.path ?? '')
+    .filter(Boolean)
+    .join('\0');
+  const activeDiskPath =
+    tabs.find((tab) => tab.id === activeTabId)?.path ?? null;
+
+  useEffect(() => {
+    persistCurrentTabSession(workspaceRoot);
+  }, [activeDiskPath, persistCurrentTabSession, sessionSignature, workspaceRoot]);
 
   const handleExternalOpenFile = useCallback(
     (targetPath: string) => {
       if (!targetPath) return;
-      const current = useDocumentStore.getState();
-      // 同一已打开且无未保存修改的文档无需重复重载
-      if (current.activeDoc?.path === targetPath && !current.isDirty) {
-        return;
-      }
-      runWithGuard(() => loadDocumentByPath(targetPath));
+      void loadDocumentByPath(targetPath);
     },
-    [loadDocumentByPath, runWithGuard],
+    [loadDocumentByPath],
   );
 
-  // 监听桌面端单实例唤醒或系统文件关联事件，复用当前窗口切换文档
+  const externalOpenRef = useRef(handleExternalOpenFile);
+  externalOpenRef.current = handleExternalOpenFile;
+
+  // 监听桌面端单实例唤醒或系统文件关联事件，在当前窗口以标签页形式打开或激活
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | null = null;
@@ -217,7 +422,7 @@ export function useWorkspaceActions(
     const subscribe = async () => {
       try {
         const stop = await listen<string>(OPEN_FILE_EVENT, (event) => {
-          handleExternalOpenFile(event.payload);
+          externalOpenRef.current(event.payload);
         });
         if (disposed) {
           stop();
@@ -234,7 +439,87 @@ export function useWorkspaceActions(
       disposed = true;
       unlisten?.();
     };
-  }, [handleExternalOpenFile]);
+  }, []);
+
+  const closeTabsWithGuard = useCallback(
+    (targetIds: string[]) => {
+      if (targetIds.length === 0) return;
+      runWithGuard(
+        () => {
+          autoSaveRef.current.cancelPendingAutoSave(targetIds);
+          closeTabs(targetIds);
+          const nextActiveId = useDocumentStore.getState().activeTabId;
+          if (nextActiveId) {
+            void hydrateTabIfNeeded(nextActiveId);
+          }
+        },
+        { targetTabIds: targetIds },
+      );
+    },
+    [closeTabs, hydrateTabIfNeeded, runWithGuard],
+  );
+
+  const closeTabWithGuard = useCallback(
+    (tabId: string) => {
+      closeTabsWithGuard([tabId]);
+    },
+    [closeTabsWithGuard],
+  );
+
+  const closeOtherTabsWithGuard = useCallback(
+    (keepTabId: string) => {
+      const targetIds = useDocumentStore
+        .getState()
+        .tabs.filter((tab) => tab.id !== keepTabId)
+        .map((tab) => tab.id);
+      closeTabsWithGuard(targetIds);
+    },
+    [closeTabsWithGuard],
+  );
+
+  const closeTabsToRightWithGuard = useCallback(
+    (anchorTabId: string) => {
+      const currentTabs = useDocumentStore.getState().tabs;
+      const idx = currentTabs.findIndex((tab) => tab.id === anchorTabId);
+      if (idx < 0) return;
+      const targetIds = currentTabs.slice(idx + 1).map((tab) => tab.id);
+      closeTabsWithGuard(targetIds);
+    },
+    [closeTabsWithGuard],
+  );
+
+  const closeAllTabsWithGuard = useCallback(() => {
+    const targetIds = useDocumentStore.getState().tabs.map((tab) => tab.id);
+    closeTabsWithGuard(targetIds);
+  }, [closeTabsWithGuard]);
+
+  const cycleTab = useCallback(
+    (direction: 'next' | 'prev') => {
+      const state = useDocumentStore.getState();
+      if (state.tabs.length <= 1) return;
+      const currentIndex = state.tabs.findIndex(
+        (tab) => tab.id === state.activeTabId,
+      );
+      const safeIndex = currentIndex >= 0 ? currentIndex : 0;
+      const offset = direction === 'next' ? 1 : -1;
+      const nextIndex =
+        (safeIndex + offset + state.tabs.length) % state.tabs.length;
+      void switchToTab(state.tabs[nextIndex].id);
+    },
+    [switchToTab],
+  );
+
+  const jumpToTab = useCallback(
+    (oneBasedIndex: number) => {
+      const currentTabs = useDocumentStore.getState().tabs;
+      if (currentTabs.length === 0) return;
+      const targetIndex =
+        oneBasedIndex === 9 ? currentTabs.length - 1 : oneBasedIndex - 1;
+      const target = currentTabs[targetIndex];
+      if (target) void switchToTab(target.id);
+    },
+    [switchToTab],
+  );
 
   const handleSave = autoSave.saveNow;
 
@@ -246,11 +531,11 @@ export function useWorkspaceActions(
   }, [openWorkspaceFolder, runWithGuard]);
 
   const handlePickFile = useCallback(() => {
-    runWithGuard(async () => {
+    void (async () => {
       const file = await tauriStorageAdapter.pickMarkdownFile();
       if (file) await loadDocumentByPath(file);
-    });
-  }, [loadDocumentByPath, runWithGuard]);
+    })();
+  }, [loadDocumentByPath]);
 
   const handleCreateNoteTrigger = useCallback(() => {
     if (workspaceRoot) {
@@ -258,70 +543,72 @@ export function useWorkspaceActions(
       setFileModal({ kind: 'create-file', parentDir: workspaceRoot });
       return;
     }
-    runWithGuard(() => {
+    void (async () => {
+      await prepareDepartingTab();
       openUntitled(i18n.untitledName);
-      setEditorMode('wysiwyg');
-    });
-  }, [i18n.untitledName, openUntitled, runWithGuard, setEditorMode, workspaceRoot]);
+    })();
+  }, [i18n.untitledName, openUntitled, prepareDepartingTab, workspaceRoot]);
 
   const handleToggleMode = useCallback(
     async (targetMode: EditorMode) => {
-      if (targetMode === editorMode) return;
+      const activeTab = selectActiveTab(useDocumentStore.getState());
+      if (!activeTab || targetMode === activeTab.editorMode) return;
+
+      editorHooksRef.current?.captureActiveScroll?.();
+
       if (targetMode === 'source') {
         await new Promise((resolve) => window.setTimeout(resolve, 95));
-        sourceEntrySnapshotRef.current =
-          useDocumentStore.getState().currentMarkdown;
-        setEditorMode('source');
+        const latest = selectActiveTab(useDocumentStore.getState());
+        if (!latest || latest.id !== activeTab.id) return;
+        setSourceEntrySnapshot(latest.currentMarkdown, latest.id);
+        setEditorMode('source', latest.id);
         return;
       }
 
-      if (
-        useDocumentStore.getState().currentMarkdown !==
-        sourceEntrySnapshotRef.current
-      ) {
-        setSourceReturnKey((prev) => prev + 1);
+      if (activeTab.currentMarkdown !== activeTab.sourceEntrySnapshot) {
+        bumpSourceReturnKey(activeTab.id);
       }
-      setEditorMode('wysiwyg');
+      setEditorMode('wysiwyg', activeTab.id);
     },
-    [editorMode, setEditorMode],
+    [bumpSourceReturnKey, setEditorMode, setSourceEntrySnapshot],
   );
 
   const handleImportNote = useCallback(() => {
-    runWithGuard(async () => {
+    void (async () => {
       try {
         const imported = await tauriStorageAdapter.importExternalMarkdown();
         if (!imported) return;
+        await prepareDepartingTab();
         openDocument(imported);
-        setEditorMode('wysiwyg');
         if (workspaceRoot) await refreshTree(workspaceRoot);
         showNotice(i18n.importedNotice);
       } catch (err) {
         showNotice(formatStorageError(err), true);
       }
-    });
+    })();
   }, [
+    formatStorageError,
     i18n.importedNotice,
     openDocument,
+    prepareDepartingTab,
     refreshTree,
-    runWithGuard,
-    setEditorMode,
     showNotice,
-    formatStorageError,
     workspaceRoot,
   ]);
 
   const handleExportNote = useCallback(async () => {
-    if (!activeDoc) return;
+    const activeTab = selectActiveTab(useDocumentStore.getState());
+    if (!activeTab) return;
     try {
       const ok = await tauriStorageAdapter.exportMarkdownToSystem(
-        activeDoc.name,
-        useDocumentStore.getState().currentMarkdown,
+        activeTab.name,
+        activeTab.currentMarkdown,
       );
       if (ok) showNotice(i18n.exportedNotice);
     } catch (err) {
       showNotice(formatStorageError(err), true);
     }
-  }, [activeDoc, i18n.exportedNotice, showNotice, formatStorageError]);
+  }, [formatStorageError, i18n.exportedNotice, showNotice]);
 
   const openFileModal = useCallback((modal: FileActionModalState) => {
     setFileModalError(null);
@@ -346,33 +633,40 @@ export function useWorkspaceActions(
           );
           if (workspaceRoot) await refreshTree(workspaceRoot);
           setFileModal(null);
-          runWithGuard(() => loadDocumentByPath(createdPath));
+          await loadDocumentByPath(createdPath);
         } else if (fileModal.kind === 'create-folder') {
           await tauriStorageAdapter.createFolder(fileModal.parentDir, trimmed);
           if (workspaceRoot) await refreshTree(workspaceRoot);
           setFileModal(null);
         } else if (fileModal.kind === 'rename') {
           const targetPath = fileModal.node.path;
-          const isRenamingActiveDirty =
-            activeDoc?.path === targetPath &&
-            (useDocumentStore.getState().isDirty ||
-              useDocumentStore.getState().saveStatus === 'saving');
+          const affectedIds = getTabIdsMatchingPath(targetPath);
+          const hasDirtyAffected = useDocumentStore
+            .getState()
+            .tabs.some(
+              (tab) =>
+                affectedIds.includes(tab.id) &&
+                (tab.isDirty || tab.saveStatus === 'saving'),
+            );
 
-          if (isRenamingActiveDirty) {
+          if (hasDirtyAffected) {
             setFileModal(null);
-            // 重命名当前脏文档前先经过守卫：自动保存开启时静默 Flush，否则弹窗确认
-            runWithGuard(async () => {
-              try {
-                const renamedPath = await tauriStorageAdapter.renameEntry(
-                  targetPath,
-                  trimmed,
-                );
-                if (workspaceRoot) await refreshTree(workspaceRoot);
-                await loadDocumentByPath(renamedPath);
-              } catch (err) {
-                showNotice(formatStorageError(err), true);
-              }
-            });
+            // 重命名受影响的脏标签前经过守卫：自动保存开启时静默 Flush，否则弹窗确认
+            runWithGuard(
+              async () => {
+                try {
+                  const renamedPath = await tauriStorageAdapter.renameEntry(
+                    targetPath,
+                    trimmed,
+                  );
+                  if (workspaceRoot) await refreshTree(workspaceRoot);
+                  updatePathsOnRename(targetPath, renamedPath);
+                } catch (err) {
+                  showNotice(formatStorageError(err), true);
+                }
+              },
+              { targetTabIds: affectedIds },
+            );
             return;
           }
 
@@ -381,8 +675,8 @@ export function useWorkspaceActions(
             trimmed,
           );
           if (workspaceRoot) await refreshTree(workspaceRoot);
-          if (activeDoc?.path === targetPath) {
-            await loadDocumentByPath(renamedPath);
+          if (affectedIds.length > 0) {
+            updatePathsOnRename(targetPath, renamedPath);
           }
           setFileModal(null);
         }
@@ -393,14 +687,15 @@ export function useWorkspaceActions(
       }
     },
     [
-      activeDoc?.path,
       fileModal,
       formatStorageError,
+      getTabIdsMatchingPath,
       i18n.invalidNameError,
       loadDocumentByPath,
       refreshTree,
       runWithGuard,
       showNotice,
+      updatePathsOnRename,
       workspaceRoot,
     ],
   );
@@ -411,18 +706,18 @@ export function useWorkspaceActions(
     setFileModalError(null);
     try {
       const target = fileModal.node.path;
-      const isDeletingActive =
-        Boolean(activeDoc?.path) &&
-        (activeDoc!.path === target ||
-          activeDoc!.path!.startsWith(`${target}/`) ||
-          activeDoc!.path!.startsWith(`${target}\\`));
-      if (isDeletingActive) {
-        // 删除前取消挂起的自动保存任务，避免与删除请求竞争回写
-        autoSave.cancelPendingAutoSave();
+      const affectedIds = getTabIdsMatchingPath(target);
+      if (affectedIds.length > 0) {
+        // 删除前取消受影响标签挂起的自动保存任务，避免与删除请求竞争回写
+        autoSaveRef.current.cancelPendingAutoSave(affectedIds);
       }
       await tauriStorageAdapter.deleteEntry(target);
-      if (isDeletingActive) {
-        clearDocument();
+      if (affectedIds.length > 0) {
+        closeTabs(affectedIds);
+        const nextActiveId = useDocumentStore.getState().activeTabId;
+        if (nextActiveId) {
+          void hydrateTabIfNeeded(nextActiveId);
+        }
       }
       if (workspaceRoot) await refreshTree(workspaceRoot);
       setFileModal(null);
@@ -432,25 +727,32 @@ export function useWorkspaceActions(
       setFileModalBusy(false);
     }
   }, [
-    activeDoc?.path,
-    autoSave,
-    clearDocument,
+    closeTabs,
     fileModal,
     formatStorageError,
+    getTabIdsMatchingPath,
+    hydrateTabIfNeeded,
     refreshTree,
     workspaceRoot,
   ]);
 
   return {
-    sourceReturnKey,
     fileModal,
     fileModalError,
     fileModalBusy,
     showNotice,
     formatStorageError,
     refreshTree,
+    switchToTab,
     loadDocumentByPath,
     openWorkspaceFolder,
+    closeTabWithGuard,
+    closeOtherTabsWithGuard,
+    closeTabsToRightWithGuard,
+    closeAllTabsWithGuard,
+    reorderTabs,
+    cycleTab,
+    jumpToTab,
     handleSave,
     handlePickFolder,
     handlePickFile,

@@ -28,6 +28,10 @@ The system SHALL allow users to toggle between WYSIWYG view and raw Markdown sou
 - **WHEN** the user modifies Markdown syntax in source mode and switches back to WYSIWYG mode
 - **THEN** the editor renders the updated Markdown structure and preserves the unsaved dirty state until saved
 
+#### Scenario: Preserve editor mode and scroll position per tab
+- **WHEN** the user sets one tab to raw source mode or scrolls to a position in either mode, switches to another tab, and later switches back
+- **THEN** the system restores the returning tab's own editor mode, scroll position, and active outline heading without affecting other tabs
+
 ### Requirement: Explicit save and debounced dirty tracking
 The system SHALL track document modifications with debounced updates, flush pending edits immediately when the user triggers an explicit save (canceling any pending auto-save debounce), and preserve edits made while an asynchronous write is in flight without corrupting content, dirty state, cursor position, or undo history.
 
@@ -57,25 +61,29 @@ The system SHALL provide an auto-save preference enabled by default, persisted a
 - **WHEN** auto-save is enabled and the user stops editing a disk-backed, writable Markdown document for 1000 ms
 - **THEN** the system automatically persists the latest serialized Markdown atomically to disk and transitions the top-bar status to saved without interrupting typing, cursor position, or undo history
 
+#### Scenario: Isolate auto-save timers and queues per tab
+- **WHEN** the user edits multiple disk-backed writable tabs rapidly and switches between them
+- **THEN** each tab maintains its own debounce timer, single-flight serialized write queue, save status, and error deduplication state so background persistence for a previous tab never corrupts or clears the status of another tab
+
 #### Scenario: Skip auto-save for untitled or read-only documents
-- **WHEN** the active document is untitled (has no disk path) or is read-only
+- **WHEN** a tab is untitled (has no disk path) or is read-only
 - **THEN** the system SHALL NOT trigger automatic disk writes or open a Save As dialog while typing; untitled documents continue to require explicit saving
 
 #### Scenario: Toggling auto-save on immediately saves pending edits
-- **WHEN** the user switches auto-save from disabled to enabled while a disk-backed writable document has unsaved edits
-- **THEN** the system immediately triggers a save for the pending changes
+- **WHEN** the user switches auto-save from disabled to enabled while one or more disk-backed writable tabs have unsaved edits
+- **THEN** the system immediately triggers saving for all pending disk-backed writable dirty tabs
 
 #### Scenario: Serialize overlapping writes without conflict
-- **WHEN** additional edits arrive while an automatic or explicit save write is already in progress
-- **THEN** the system allows at most one write operation in flight at a time and coalesces subsequent edits into a single follow-up write after the active write finishes
+- **WHEN** additional edits arrive while an automatic or explicit save write is already in progress for a tab
+- **THEN** the system allows at most one write operation in flight per tab at a time and coalesces subsequent edits into a single follow-up write after the active write finishes
 
 #### Scenario: Deduplicate auto-save failures and allow manual retry
-- **WHEN** an automatic save fails due to write errors such as permission denial or disk failure
-- **THEN** the system surfaces one recoverable error notice, marks the top-bar save control in an error/retry state, keeps the document dirty, and pauses further automatic retries until the user edits the document again or explicitly triggers retry/save
+- **WHEN** an automatic save fails for a tab due to write errors such as permission denial or disk failure
+- **THEN** the system surfaces one recoverable error notice for that tab, marks that tab's save status in an error/retry state, keeps the tab dirty, and pauses further automatic retries for that tab until the user edits it again or explicitly triggers retry/save
 
 #### Scenario: Adaptive bilingual top-bar save control
-- **WHEN** auto-save is enabled on a disk-backed writable document versus disabled or on an untitled document
-- **THEN** the desktop top bar preserves its right-side control rhythm by displaying a calm status dropdown (saved, unsaved, saving, or soft-red retry on error) with `Save Now` and the `Auto-save` toggle when auto-save is enabled, or restoring the cobalt primary `Save` split button when auto-save is disabled or the document is untitled; the mobile top bar places the `Auto-save` toggle inside the overflow menu and adapts the save icon state accordingly, with synchronized `zh-CN` and `en-US` labels
+- **WHEN** auto-save is enabled on the active disk-backed writable tab versus disabled or on an untitled tab
+- **THEN** the desktop top bar preserves its right-side control rhythm by displaying a calm status dropdown reflecting the active tab (saved, unsaved, saving, or soft-red retry on error) with `Save Now` and the `Auto-save` toggle when auto-save is enabled, or restoring the cobalt primary `Save` split button when auto-save is disabled or the active tab is untitled; the mobile top bar places the `Auto-save` toggle inside the overflow menu and adapts the save icon state accordingly, with synchronized `zh-CN` and `en-US` labels
 
 ### Requirement: Document heading outline and quick navigation
 The system SHALL generate a live, collapsible document outline from `H1`–`H6` Markdown headings, synchronize active-heading highlighting while scrolling, support jumping to any heading in both WYSIWYG and raw source modes, and expose a conflict-free desktop shortcut to toggle the outline panel.

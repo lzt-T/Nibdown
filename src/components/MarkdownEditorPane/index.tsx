@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -21,6 +22,7 @@ import type {
   OutlineHeading,
 } from '@/services/markdown/outline';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
+import type { EditorScrollSnapshot } from '@/types/document';
 import type { AppLocale, ResolvedTheme } from '@/types/preferences';
 
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
@@ -59,9 +61,15 @@ interface MarkdownEditorPaneProps {
   locale: AppLocale;
   isMobile: boolean;
   headingsCount: number;
+  /** 是否为当前激活可见标签（LRU 后台保活标签静默，避免污染大纲高亮） */
+  isActive?: boolean;
+  initialScrollTop?: number;
+  initialScrollSnapshot?: EditorScrollSnapshot | null;
   onChangePortable: (nextPortableMarkdown: string) => void;
   onErrorNotice: (message: string) => void;
   onActiveHeadingChange?: (index: number | null) => void;
+  /** 编辑发生原生输入时通知外层记录最近输入时间，避免切标签丢失防抖内文本 */
+  onRecentInput?: () => void;
 }
 
 /** 集成 `zt-react-milkdown` 的所见即所得编辑面板 */
@@ -79,9 +87,13 @@ export const MarkdownEditorPane = forwardRef<
     locale,
     isMobile,
     headingsCount,
+    isActive = true,
+    initialScrollTop = 0,
+    initialScrollSnapshot = null,
     onChangePortable,
     onErrorNotice,
     onActiveHeadingChange,
+    onRecentInput,
   },
   ref,
 ) {
@@ -89,7 +101,10 @@ export const MarkdownEditorPane = forwardRef<
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollLockUntilRef = useRef(0);
   const cancelJumpRef = useRef<(() => void) | null>(null);
+  const pendingRestoreSnapshotRef = useRef<EditorScrollSnapshot | null>(null);
   const lastActiveIndexRef = useRef<number | null>(null);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
   const onActiveHeadingChangeRef = useRef(onActiveHeadingChange);
   onActiveHeadingChangeRef.current = onActiveHeadingChange;
   const docPathRef = useRef(docPath);
@@ -102,6 +117,7 @@ export const MarkdownEditorPane = forwardRef<
   i18nRef.current = i18n;
 
   const notifyActiveHeading = useCallback((nextIndex: number | null) => {
+    if (!isActiveRef.current) return;
     if (lastActiveIndexRef.current === nextIndex) return;
     lastActiveIndexRef.current = nextIndex;
     onActiveHeadingChangeRef.current?.(nextIndex);
@@ -110,6 +126,45 @@ export const MarkdownEditorPane = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
+      getScrollTop() {
+        // 异步恢复未收口前返回目标位置，避免快速切走时用 0 覆盖原阅读位置
+        return (
+          pendingRestoreSnapshotRef.current?.scrollTop ??
+          (scrollContainerRef.current?.scrollTop ?? 0)
+        );
+      },
+      getScrollSnapshot() {
+        // 异步恢复未收口前原样返回目标锚点，防止快切把原阅读位置洗回顶部
+        if (pendingRestoreSnapshotRef.current) {
+          return pendingRestoreSnapshotRef.current;
+        }
+        const container = scrollContainerRef.current;
+        if (!container) return { scrollTop: 0 };
+        const scrollTop = container.scrollTop;
+        if (scrollTop <= 0) return { scrollTop: 0 };
+
+        const proseEl = container.querySelector('.ProseMirror');
+        if (!proseEl || proseEl.children.length === 0) {
+          return { scrollTop };
+        }
+        const containerTop = container.getBoundingClientRect().top;
+        for (let i = 0; i < proseEl.children.length; i += 1) {
+          const rect = proseEl.children[i].getBoundingClientRect();
+          if (rect.bottom > containerTop + 1) {
+            return {
+              scrollTop,
+              blockIndex: i,
+              blockOffset: Math.max(0, containerTop - rect.top),
+            };
+          }
+        }
+        return { scrollTop };
+      },
+      setScrollTop(top: number) {
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        container.scrollTop = Math.max(0, top);
+      },
       scrollToHeading(heading: OutlineHeading) {
         cancelJumpRef.current?.();
         const container = scrollContainerRef.current;
@@ -323,7 +378,211 @@ export const MarkdownEditorPane = forwardRef<
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [editorKey, headingsCount, notifyActiveHeading]);
+  }, [editorKey, headingsCount, isActive, notifyActiveHeading]);
+
+  // 切换标签或重新挂载后基于顶级块锚点恢复阅读位置（抵御 content-visibility 估算高度漂移）
+  const initialScrollTopRef = useRef(initialScrollTop);
+  initialScrollTopRef.current = initialScrollTop;
+  const initialScrollSnapshotRef = useRef(initialScrollSnapshot);
+  initialScrollSnapshotRef.current = initialScrollSnapshot;
+
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const canvasEl = container.querySelector<HTMLElement>('.nb-editor-canvas');
+    const revealCanvas = () => {
+      if (canvasEl) {
+        canvasEl.style.opacity = '';
+      }
+    };
+
+    const snapshot: EditorScrollSnapshot = initialScrollSnapshotRef.current ?? {
+      scrollTop: initialScrollTopRef.current,
+    };
+    const hasBlockAnchor = snapshot.blockIndex !== undefined;
+    if (snapshot.scrollTop <= 0 && !hasBlockAnchor) {
+      pendingRestoreSnapshotRef.current = null;
+      revealCanvas();
+      container.scrollTop = 0;
+      return;
+    }
+
+    // 首帧绘制前临时隐藏内容层（不影响布局与 content-visibility 测量），避免先闪顶部再跳位置
+    if (canvasEl) {
+      canvasEl.style.opacity = '0';
+    }
+
+    let finished = false;
+    let rafId: number | null = null;
+    let settleTimer: number | null = null;
+    let revealTimer: number | null = null;
+    let maxTimer: number | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
+
+    pendingRestoreSnapshotRef.current = snapshot;
+    scrollLockUntilRef.current = Number.POSITIVE_INFINITY;
+
+    const cleanup = (releaseScrollSpy: boolean) => {
+      if (finished) return;
+      finished = true;
+      pendingRestoreSnapshotRef.current = null;
+      revealCanvas();
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      if (revealTimer !== null) {
+        window.clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+      if (maxTimer !== null) {
+        window.clearTimeout(maxTimer);
+        maxTimer = null;
+      }
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+      mutationObserver?.disconnect();
+      mutationObserver = null;
+      container.removeEventListener('wheel', handleUserInterrupt);
+      container.removeEventListener('touchstart', handleUserInterrupt);
+      container.removeEventListener('pointerdown', handleUserInterrupt);
+      container.removeEventListener('keydown', handleUserInterrupt);
+      scrollLockUntilRef.current = 0;
+      if (releaseScrollSpy) {
+        container.dispatchEvent(new Event('scroll'));
+      }
+    };
+
+    const handleUserInterrupt = () => {
+      cleanup(true);
+    };
+
+    const computeClamped = (nextTop: number) => {
+      const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      return Math.min(maxTop, Math.max(0, nextTop));
+    };
+
+    const scheduleApply = () => {
+      if (finished || rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        applyScroll(false);
+      });
+    };
+
+    const applyScroll = (isFallback: boolean) => {
+      if (finished) return;
+      const proseEl = container.querySelector('.ProseMirror');
+      if (!proseEl) return;
+
+      const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      if (maxTop <= 0) return;
+
+      let delta = 0;
+      let usedAnchor = false;
+      if (snapshot.blockIndex !== undefined) {
+        const count = proseEl.children.length;
+        if (count <= snapshot.blockIndex && !isFallback) {
+          // 文档尚未完成全部块节点渲染，等待 MutationObserver / ResizeObserver
+          return;
+        }
+        const safeIdx = Math.min(snapshot.blockIndex, Math.max(0, count - 1));
+        const targetBlock = proseEl.children[safeIdx];
+        if (targetBlock) {
+          const elTop = targetBlock.getBoundingClientRect().top;
+          const containerTop = container.getBoundingClientRect().top;
+          delta = elTop - containerTop + (snapshot.blockOffset ?? 0);
+          usedAnchor = true;
+        }
+      }
+
+      if (!usedAnchor) {
+        const clamped = computeClamped(snapshot.scrollTop);
+        delta = clamped - container.scrollTop;
+      }
+
+      const clampedTarget = computeClamped(container.scrollTop + delta);
+      const needsMove = Math.abs(clampedTarget - container.scrollTop) > 1;
+      if (needsMove) {
+        container.scrollTop = clampedTarget;
+      }
+
+      const atAnchor =
+        Math.abs(delta) <= JUMP_POSITION_TOLERANCE_PX ||
+        (!needsMove && Math.abs(container.scrollTop - clampedTarget) <= 1);
+
+      if (!atAnchor && !isFallback) {
+        if (settleTimer !== null) {
+          window.clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        // 滚动后可能触发附近 content-visibility 块展开，继续多帧收敛
+        scheduleApply();
+        return;
+      }
+
+      // 首次精准对齐锚点后立即显形，后台继续保留短稳定期应对图片加载微调
+      revealCanvas();
+      if (revealTimer !== null) {
+        window.clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+
+      if (settleTimer === null && !isFallback) {
+        settleTimer = window.setTimeout(() => {
+          settleTimer = null;
+          cleanup(true);
+        }, 200);
+      }
+    };
+
+    container.addEventListener('wheel', handleUserInterrupt, { passive: true });
+    container.addEventListener('touchstart', handleUserInterrupt, { passive: true });
+    container.addEventListener('pointerdown', handleUserInterrupt, { passive: true });
+    container.addEventListener('keydown', handleUserInterrupt, { passive: true });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        scheduleApply();
+      });
+      resizeObserver.observe(container);
+      if (canvasEl) {
+        resizeObserver.observe(canvasEl);
+      }
+    }
+
+    if (typeof MutationObserver !== 'undefined' && canvasEl) {
+      mutationObserver = new MutationObserver(() => {
+        scheduleApply();
+      });
+      mutationObserver.observe(canvasEl, { childList: true, subtree: true });
+    }
+
+    // 显形兜底 600ms，避免任何极端情况停留在不可见状态
+    revealTimer = window.setTimeout(() => {
+      revealTimer = null;
+      revealCanvas();
+    }, 600);
+
+    // 兜底上限 1800ms：防止短文档或极端异步加载导致恢复监听长期挂起
+    maxTimer = window.setTimeout(() => {
+      maxTimer = null;
+      applyScroll(true);
+      cleanup(true);
+    }, 1800);
+
+    scheduleApply();
+
+    return () => {
+      cleanup(false);
+    };
+  }, [editorKey]);
 
   /** 仅在挂载/切文档键变化时计算初始预览文本，确保切换主题/语言不重装编辑器 */
   const initialPreview = useMemo(
@@ -472,6 +731,9 @@ export const MarkdownEditorPane = forwardRef<
         isMobile ? 'px-3.5 pt-3' : 'px-8 pt-6',
       )}
       onMouseDown={handleCanvasMouseDown}
+      onInputCapture={() => {
+        if (!readOnly) onRecentInput?.();
+      }}
     >
       <div className="nb-editor-canvas mx-auto flex w-full max-w-[820px] flex-[1_0_auto] flex-col">
         <MilkdownEditor

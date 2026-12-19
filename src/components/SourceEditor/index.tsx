@@ -18,7 +18,7 @@ import {
   search,
   searchKeymap,
 } from '@codemirror/search';
-import { Compartment, EditorState } from '@codemirror/state';
+import { Annotation, Compartment, EditorState } from '@codemirror/state';
 import {
   drawSelection,
   EditorView,
@@ -35,10 +35,24 @@ import type {
   EditorNavigationHandle,
   OutlineHeading,
 } from '@/services/markdown/outline';
+import type { EditorScrollSnapshot } from '@/types/document';
 import type { ResolvedTheme } from '@/types/preferences';
 
 const SOURCE_SCROLL_MARGIN_PX = 24;
 const SOURCE_SCROLL_LOCK_MS = 250;
+
+/** 标记由外部 props 同步触发的文档更新，避免反向触发 onChange */
+const externalSyncAnnotation = Annotation.define<boolean>();
+
+/** 将文本中的 CRLF / CR 换行符归一化为 LF，便于与 CodeMirror 内部文档比对 */
+function normalizeLineEndings(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
+}
+
+/** 检测文本使用的换行符（保留 Windows CRLF 文件的原格式） */
+function detectLineEnding(text: string): '\r\n' | '\n' {
+  return text.includes('\r\n') ? '\r\n' : '\n';
+}
 
 interface SourceEditorProps {
   value: string;
@@ -46,6 +60,10 @@ interface SourceEditorProps {
   theme: ResolvedTheme;
   isMobile: boolean;
   headings: OutlineHeading[];
+  /** 是否为当前激活可见标签（LRU 后台保活标签静默，避免污染大纲高亮） */
+  isActive?: boolean;
+  initialScrollTop?: number;
+  initialScrollSnapshot?: EditorScrollSnapshot | null;
   onChange: (nextValue: string) => void;
   onActiveHeadingChange?: (index: number | null) => void;
 }
@@ -61,6 +79,9 @@ export const SourceEditor = forwardRef<
     theme,
     isMobile,
     headings,
+    isActive = true,
+    initialScrollTop = 0,
+    initialScrollSnapshot = null,
     onChange,
     onActiveHeadingChange,
   },
@@ -73,12 +94,16 @@ export const SourceEditor = forwardRef<
   onChangeRef.current = onChange;
   const headingsRef = useRef(headings);
   headingsRef.current = headings;
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
   const onActiveHeadingChangeRef = useRef(onActiveHeadingChange);
   onActiveHeadingChangeRef.current = onActiveHeadingChange;
   const scrollLockUntilRef = useRef(0);
+  const pendingRestoreSnapshotRef = useRef<EditorScrollSnapshot | null>(null);
   const lastActiveIndexRef = useRef<number | null>(null);
 
   const notifyActiveHeading = useCallback((nextIndex: number | null) => {
+    if (!isActiveRef.current) return;
     if (lastActiveIndexRef.current === nextIndex) return;
     lastActiveIndexRef.current = nextIndex;
     onActiveHeadingChangeRef.current?.(nextIndex);
@@ -114,6 +139,33 @@ export const SourceEditor = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
+      getScrollTop() {
+        return (
+          pendingRestoreSnapshotRef.current?.scrollTop ??
+          (viewRef.current?.scrollDOM.scrollTop ?? 0)
+        );
+      },
+      getScrollSnapshot() {
+        if (pendingRestoreSnapshotRef.current) {
+          return pendingRestoreSnapshotRef.current;
+        }
+        const view = viewRef.current;
+        if (!view) return { scrollTop: 0 };
+        const scrollTop = view.scrollDOM.scrollTop;
+        if (scrollTop <= 0) return { scrollTop: 0 };
+        const block = view.lineBlockAtHeight(scrollTop);
+        const topLine = view.state.doc.lineAt(block.from).number;
+        return {
+          scrollTop,
+          topLine,
+          blockOffset: Math.max(0, scrollTop - block.top),
+        };
+      },
+      setScrollTop(top: number) {
+        const view = viewRef.current;
+        if (!view) return;
+        view.scrollDOM.scrollTop = Math.max(0, top);
+      },
       scrollToHeading(heading: OutlineHeading) {
         const view = viewRef.current;
         if (!view) return;
@@ -138,6 +190,9 @@ export const SourceEditor = forwardRef<
   );
 
   const initialValueRef = useRef(value);
+  const initialScrollTopRef = useRef(initialScrollTop);
+  const initialScrollSnapshotRef = useRef(initialScrollSnapshot);
+  const lineEndingRef = useRef<'\r\n' | '\n'>(detectLineEnding(value));
   const initialThemeRef = useRef(theme);
   const initialMobileRef = useRef(isMobile);
   const initialReadOnlyRef = useRef(readOnly);
@@ -184,8 +239,18 @@ export const SourceEditor = forwardRef<
           placeholder(initialPlaceholderRef.current),
         ),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            onChangeRef.current(update.state.doc.toString());
+          if (
+            update.docChanged &&
+            !(
+              update.transactions.length > 0 &&
+              update.transactions.every((tr) =>
+                Boolean(tr.annotation(externalSyncAnnotation)),
+              )
+            )
+          ) {
+            onChangeRef.current(
+              update.state.doc.sliceString(0, undefined, lineEndingRef.current),
+            );
           }
         }),
       ],
@@ -212,9 +277,145 @@ export const SourceEditor = forwardRef<
     scrollDom.addEventListener('touchstart', releaseScrollLock, {
       passive: true,
     });
-    scheduleSync();
+
+    let restoreFinished = false;
+    let restoreRafId: number | null = null;
+    let settleTimer: number | null = null;
+    let revealTimer: number | null = null;
+    let maxTimer: number | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+
+    const revealEditor = () => {
+      parent.style.opacity = '';
+    };
+
+    const snapshot: EditorScrollSnapshot = initialScrollSnapshotRef.current ?? {
+      scrollTop: initialScrollTopRef.current,
+    };
+
+    const cleanupRestore = (shouldSync: boolean) => {
+      if (restoreFinished) return;
+      restoreFinished = true;
+      pendingRestoreSnapshotRef.current = null;
+      revealEditor();
+      if (restoreRafId !== null) {
+        window.cancelAnimationFrame(restoreRafId);
+        restoreRafId = null;
+      }
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      if (revealTimer !== null) {
+        window.clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+      if (maxTimer !== null) {
+        window.clearTimeout(maxTimer);
+        maxTimer = null;
+      }
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+      scrollDom.removeEventListener('wheel', handleRestoreInterrupt);
+      scrollDom.removeEventListener('touchstart', handleRestoreInterrupt);
+      scrollDom.removeEventListener('pointerdown', handleRestoreInterrupt);
+      scrollDom.removeEventListener('keydown', handleRestoreInterrupt);
+      scrollLockUntilRef.current = 0;
+      if (shouldSync) {
+        syncActiveHeading(view);
+      }
+    };
+
+    const handleRestoreInterrupt = () => {
+      cleanupRestore(true);
+    };
+
+    if (snapshot.scrollTop <= 0 && snapshot.topLine === undefined) {
+      pendingRestoreSnapshotRef.current = null;
+      revealEditor();
+      scrollDom.scrollTop = 0;
+      scheduleSync();
+    } else {
+      parent.style.opacity = '0';
+      pendingRestoreSnapshotRef.current = snapshot;
+      scrollLockUntilRef.current = Number.POSITIVE_INFINITY;
+
+      const resolveTargetTop = () => {
+        if (snapshot.topLine !== undefined) {
+          const clampedLine = Math.min(
+            Math.max(1, snapshot.topLine),
+            view.state.doc.lines,
+          );
+          const lineInfo = view.state.doc.line(clampedLine);
+          const block = view.lineBlockAt(lineInfo.from);
+          return block.top + (snapshot.blockOffset ?? 0);
+        }
+        return snapshot.scrollTop;
+      };
+
+      const applySourceScroll = () => {
+        if (restoreFinished) return;
+        const maxTop = Math.max(0, scrollDom.scrollHeight - scrollDom.clientHeight);
+        if (maxTop <= 0) return;
+        const targetTop = resolveTargetTop();
+        const clamped = Math.min(maxTop, Math.max(0, targetTop));
+        if (Math.abs(scrollDom.scrollTop - clamped) > 2) {
+          scrollDom.scrollTop = clamped;
+        }
+        if (Math.abs(scrollDom.scrollTop - clamped) <= 2) {
+          revealEditor();
+          if (revealTimer !== null) {
+            window.clearTimeout(revealTimer);
+            revealTimer = null;
+          }
+          if (settleTimer === null) {
+            settleTimer = window.setTimeout(() => {
+              settleTimer = null;
+              cleanupRestore(true);
+            }, 120);
+          }
+        } else if (settleTimer !== null) {
+          window.clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+      };
+
+      const scheduleApply = () => {
+        if (restoreFinished || restoreRafId !== null) return;
+        restoreRafId = window.requestAnimationFrame(() => {
+          restoreRafId = null;
+          applySourceScroll();
+        });
+      };
+
+      scrollDom.addEventListener('wheel', handleRestoreInterrupt, { passive: true });
+      scrollDom.addEventListener('touchstart', handleRestoreInterrupt, { passive: true });
+      scrollDom.addEventListener('pointerdown', handleRestoreInterrupt, { passive: true });
+      scrollDom.addEventListener('keydown', handleRestoreInterrupt, { passive: true });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          scheduleApply();
+        });
+        resizeObserver.observe(view.contentDOM);
+      }
+
+      revealTimer = window.setTimeout(() => {
+        revealTimer = null;
+        revealEditor();
+      }, 400);
+
+      maxTimer = window.setTimeout(() => {
+        maxTimer = null;
+        applySourceScroll();
+        cleanupRestore(true);
+      }, 800);
+
+      scheduleApply();
+    }
 
     return () => {
+      cleanupRestore(false);
       scrollDom.removeEventListener('scroll', scheduleSync);
       scrollDom.removeEventListener('wheel', releaseScrollLock);
       scrollDom.removeEventListener('touchstart', releaseScrollLock);
@@ -228,14 +429,15 @@ export const SourceEditor = forwardRef<
 
   useEffect(() => {
     const view = viewRef.current;
-    if (!view) return;
+    if (!view || !isActive) return;
+    lastActiveIndexRef.current = null;
     const rafId = window.requestAnimationFrame(() => {
       syncActiveHeading(view);
     });
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [headings, syncActiveHeading]);
+  }, [headings, isActive, syncActiveHeading]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -278,9 +480,11 @@ export const SourceEditor = forwardRef<
     const view = viewRef.current;
     if (!view) return;
     const current = view.state.doc.toString();
-    if (current === value) return;
+    if (current === normalizeLineEndings(value)) return;
+    lineEndingRef.current = detectLineEnding(value);
     view.dispatch({
       changes: { from: 0, to: current.length, insert: value },
+      annotations: externalSyncAnnotation.of(true),
     });
   }, [value]);
 

@@ -2,59 +2,91 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useDocumentStore } from '@/stores/documentStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
+import type { DirtyTabSummary, DocumentTab } from '@/types/document';
 
 type PendingAction = () => Promise<void> | void;
 
+export interface RunWithGuardOptions {
+  /** 指定需要检查的标签 ID 集合；省略时检查全部已打开标签 */
+  targetTabIds?: string[];
+}
+
 interface DirtyGuardOptions {
-  /** 自动保存开启且为已落盘可写文档时的静默 Flush 回调 */
-  flushIfAutoSave?: () => Promise<boolean>;
+  /** 自动保存开启时对已落盘可写脏标签执行静默批量 Flush 的回调 */
+  flushTabsIfAutoSave?: (tabIds: string[]) => Promise<boolean>;
 }
 
 interface DirtyGuardState {
   dialogOpen: boolean;
+  dirtyTabs: DirtyTabSummary[];
   busy: boolean;
-  runWithGuard: (action: PendingAction) => void;
-  handleSaveAndContinue: (saveAction: () => Promise<boolean>) => Promise<void>;
+  runWithGuard: (action: PendingAction, options?: RunWithGuardOptions) => void;
+  handleSaveAndContinue: (
+    saveTabAction: (tabId: string) => Promise<boolean>,
+  ) => Promise<void>;
   handleDiscard: () => Promise<void>;
   handleCancel: () => void;
 }
 
-/** 拦截未保存状态下的切文件、切工作区、重命名当前文档与桌面端关窗操作 */
+function getTargetedDirtyTabs(targetTabIds?: string[]): DocumentTab[] {
+  const { tabs } = useDocumentStore.getState();
+  const targetSet = targetTabIds ? new Set(targetTabIds) : null;
+  return tabs.filter(
+    (tab) =>
+      (!targetSet || targetSet.has(tab.id)) &&
+      (tab.isDirty || tab.saveStatus === 'saving'),
+  );
+}
+
+function toDirtySummaries(tabs: DocumentTab[]): DirtyTabSummary[] {
+  return tabs.map((tab) => ({ id: tab.id, name: tab.name }));
+}
+
+/** 拦截未保存状态下的关标签、重命名脏标签、切工作区、关窗与更新重启操作 */
 export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(
     null,
   );
+  const [dirtyTabs, setDirtyTabs] = useState<DirtyTabSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const allowCloseRef = useRef(false);
   const flushingRef = useRef(false);
-  const flushRef = useRef(options?.flushIfAutoSave);
-  flushRef.current = options?.flushIfAutoSave;
+  const flushRef = useRef(options?.flushTabsIfAutoSave);
+  flushRef.current = options?.flushTabsIfAutoSave;
 
-  const canSilentlyFlush = useCallback(() => {
-    const autoSave = usePreferencesStore.getState().autoSave;
-    const activeDoc = useDocumentStore.getState().activeDoc;
-    return Boolean(
-      autoSave && activeDoc?.path && !activeDoc.readOnly && flushRef.current,
-    );
-  }, []);
-
-  const runWithGuard = useCallback(
-    (action: PendingAction) => {
-      const docState = useDocumentStore.getState();
-      if (!docState.isDirty && docState.saveStatus !== 'saving') {
+  const evaluateAndExecute = useCallback(
+    (
+      action: PendingAction,
+      targetTabIds: string[] | undefined,
+      onBlocked?: () => void,
+    ) => {
+      const initialDirty = getTargetedDirtyTabs(targetTabIds);
+      if (initialDirty.length === 0) {
         void action();
         return;
       }
 
-      if (canSilentlyFlush()) {
+      onBlocked?.();
+
+      const autoSave = usePreferencesStore.getState().autoSave;
+      const flushableIds =
+        autoSave && flushRef.current
+          ? initialDirty
+              .filter((tab) => tab.loaded && tab.path !== null && !tab.readOnly)
+              .map((tab) => tab.id)
+          : [];
+
+      if (flushableIds.length > 0) {
         if (flushingRef.current) return;
         flushingRef.current = true;
         void (async () => {
           try {
-            const ok = await flushRef.current?.();
-            if (ok && !useDocumentStore.getState().isDirty) {
+            await flushRef.current?.(flushableIds);
+            const remaining = getTargetedDirtyTabs(targetTabIds);
+            if (remaining.length === 0) {
               await action();
             } else {
+              setDirtyTabs(toDirtySummaries(remaining));
               setPendingAction(() => action);
             }
           } finally {
@@ -64,38 +96,63 @@ export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
         return;
       }
 
+      setDirtyTabs(toDirtySummaries(initialDirty));
       setPendingAction(() => action);
     },
-    [canSilentlyFlush],
+    [],
+  );
+
+  const runWithGuard = useCallback(
+    (action: PendingAction, guardOptions?: RunWithGuardOptions) => {
+      evaluateAndExecute(action, guardOptions?.targetTabIds);
+    },
+    [evaluateAndExecute],
   );
 
   const handleSaveAndContinue = useCallback(
-    async (saveAction: () => Promise<boolean>) => {
+    async (saveTabAction: (tabId: string) => Promise<boolean>) => {
       if (!pendingAction) return;
       setBusy(true);
       try {
-        const saved = await saveAction();
-        if (saved) {
+        const remaining: DirtyTabSummary[] = [];
+        let aborted = false;
+        for (const item of dirtyTabs) {
+          if (aborted) {
+            remaining.push(item);
+            continue;
+          }
+          const saved = await saveTabAction(item.id);
+          if (!saved) {
+            aborted = true;
+            remaining.push(item);
+          }
+        }
+        if (remaining.length === 0) {
           const next = pendingAction;
+          setDirtyTabs([]);
           setPendingAction(null);
           await next();
+        } else {
+          setDirtyTabs(remaining);
         }
       } finally {
         setBusy(false);
       }
     },
-    [pendingAction],
+    [dirtyTabs, pendingAction],
   );
 
   const handleDiscard = useCallback(async () => {
     if (!pendingAction) return;
     const next = pendingAction;
+    setDirtyTabs([]);
     setPendingAction(null);
     await next();
   }, [pendingAction]);
 
   const handleCancel = useCallback(() => {
     allowCloseRef.current = false;
+    setDirtyTabs([]);
     setPendingAction(null);
   }, []);
 
@@ -106,8 +163,8 @@ export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
       void win
         .onCloseRequested((event) => {
           if (allowCloseRef.current) return;
-          const docState = useDocumentStore.getState();
-          if (!docState.isDirty && docState.saveStatus !== 'saving') return;
+          const dirty = getTargetedDirtyTabs();
+          if (dirty.length === 0) return;
 
           event.preventDefault();
           if (flushingRef.current) return;
@@ -117,24 +174,7 @@ export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
             await win.close();
           };
 
-          if (canSilentlyFlush()) {
-            flushingRef.current = true;
-            void (async () => {
-              try {
-                const ok = await flushRef.current?.();
-                if (ok && !useDocumentStore.getState().isDirty) {
-                  await closeAction();
-                } else {
-                  setPendingAction(() => closeAction);
-                }
-              } finally {
-                flushingRef.current = false;
-              }
-            })();
-            return;
-          }
-
-          setPendingAction(() => closeAction);
+          evaluateAndExecute(closeAction, undefined);
         })
         .then((dispose) => {
           unlisten = dispose;
@@ -145,10 +185,11 @@ export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
     return () => {
       unlisten?.();
     };
-  }, [canSilentlyFlush]);
+  }, [evaluateAndExecute]);
 
   return {
     dialogOpen: pendingAction !== null,
+    dirtyTabs,
     busy,
     runWithGuard,
     handleSaveAndContinue,

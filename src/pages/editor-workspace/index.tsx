@@ -1,15 +1,18 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandMark } from '@/components/BrandMark';
+import { DocumentTabBar } from '@/components/DocumentTabBar';
 import { FileActionDialog } from '@/components/FileActionDialog';
 import { MarkdownEditorPane } from '@/components/MarkdownEditorPane';
 import { MobileDrawer } from '@/components/MobileDrawer';
+import { MobileTabSwitcher } from '@/components/MobileTabSwitcher';
 import { SidebarTree } from '@/components/SidebarTree';
 import { TopBar } from '@/components/TopBar';
 import { UnsavedDialog } from '@/components/UnsavedDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { Button } from '@/components/ui/button';
-import { useAutoSave } from '@/hooks/useAutoSave';
+import { useAutoSave, WYSIWYG_FLUSH_DELAY_MS } from '@/hooks/useAutoSave';
 import { useDirtyGuard } from '@/hooks/useDirtyGuard';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useThemeSync } from '@/hooks/useThemeSync';
@@ -27,7 +30,7 @@ import {
 } from '@/services/markdown/outline';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
 import { updaterService } from '@/services/updater/updaterService';
-import { useDocumentStore } from '@/stores/documentStore';
+import { selectActiveTab, useDocumentStore } from '@/stores/documentStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import {
   STARTUP_UPDATE_CHECK_DELAY_MS,
@@ -44,7 +47,10 @@ const SourceEditor = lazy(() =>
   })),
 );
 
-/** 计算当前文档在顶栏展示的轻量父目录路径副标 */
+/** LRU 保活的编辑器实例上限（切换已缓存标签零重建、零闪烁） */
+const MAX_CACHED_EDITORS = 6;
+
+/** 计算当前文档在顶栏或切换器中展示的轻量父目录路径副标 */
 function getDocParentLabel(
   parentDir: string | undefined,
   workspaceRoot: string | null,
@@ -68,7 +74,7 @@ function getDocParentLabel(
   return folder ? `${folder} /` : null;
 }
 
-/** 晴空釉瓷工作区与编辑器主页面（桌面端托盘+浮页，移动端满幅铺开） */
+/** 晴空釉瓷工作区与多标签编辑器主页面（桌面端托盘+融合标签+浮页，移动端满幅+切换面板） */
 export function EditorWorkspacePage() {
   const i18n = useI18n();
   const isMobile = useWorkspaceStore((state) => state.isMobile);
@@ -88,14 +94,16 @@ export function EditorWorkspacePage() {
     (state) => state.setMobileDrawerOpen,
   );
 
-  const activeDoc = useDocumentStore((state) => state.activeDoc);
-  const editorMode = useDocumentStore((state) => state.editorMode);
-  const currentMarkdown = useDocumentStore((state) => state.currentMarkdown);
-  const isDirty = useDocumentStore((state) => state.isDirty);
-  const saveStatus = useDocumentStore((state) => state.saveStatus);
-  const saveError = useDocumentStore((state) => state.saveError);
-  const docSessionKey = useDocumentStore((state) => state.docSessionKey);
+  const tabs = useDocumentStore((state) => state.tabs);
+  const activeTabId = useDocumentStore((state) => state.activeTabId);
+  const activeTab = useDocumentStore(selectActiveTab);
   const updateContent = useDocumentStore((state) => state.updateContent);
+  const setTabScrollSnapshot = useDocumentStore(
+    (state) => state.setTabScrollSnapshot,
+  );
+  const setTabActiveHeading = useDocumentStore(
+    (state) => state.setTabActiveHeading,
+  );
 
   const theme = usePreferencesStore((state) => state.theme);
   const resolvedTheme = usePreferencesStore((state) => state.resolvedTheme);
@@ -140,12 +148,63 @@ export function EditorWorkspacePage() {
   );
   const requestUpdateInstall = useUpdaterStore((state) => state.requestInstall);
 
+  const [mobileTabSwitcherOpen, setMobileTabSwitcherOpen] = useState(false);
+  const [cachedTabIds, setCachedTabIds] = useState<string[]>([]);
+
+  const editorMainRef = useRef<HTMLElement | null>(null);
+  const navHandlesRef = useRef<Map<string, EditorNavigationHandle>>(new Map());
+  const lastWysiwygInputAtRef = useRef(0);
+
+  const registerNavHandle = useCallback(
+    (key: string, handle: EditorNavigationHandle | null) => {
+      if (handle) {
+        navHandlesRef.current.set(key, handle);
+      } else {
+        navHandlesRef.current.delete(key);
+      }
+    },
+    [],
+  );
+
   const translateError = useCallback(
     (err: unknown) => translateStorageError(err, i18n),
     [i18n],
   );
   const showErrorNotice = useCallback((message: string) => {
     toast.error(message);
+  }, []);
+
+  const captureActiveScroll = useCallback(() => {
+    const current = selectActiveTab(useDocumentStore.getState());
+    if (!current || !current.loaded) return;
+    const handle = navHandlesRef.current.get(
+      `${current.id}:${current.editorMode}`,
+    );
+    if (handle) {
+      setTabScrollSnapshot(
+        current.id,
+        current.editorMode,
+        handle.getScrollSnapshot(),
+      );
+    }
+    // 失焦收起离开标签的选区工具栏与 Slash 菜单，避免残留在新标签上方
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && editorMainRef.current?.contains(focused)) {
+      focused.blur();
+    }
+  }, [setTabScrollSnapshot]);
+
+  const waitPendingWysiwygInput = useCallback(async () => {
+    const current = selectActiveTab(useDocumentStore.getState());
+    if (!current || current.editorMode !== 'wysiwyg' || current.readOnly) {
+      return;
+    }
+    const elapsed = performance.now() - lastWysiwygInputAtRef.current;
+    if (lastWysiwygInputAtRef.current > 0 && elapsed < WYSIWYG_FLUSH_DELAY_MS) {
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, WYSIWYG_FLUSH_DELAY_MS - elapsed);
+      });
+    }
   }, []);
 
   useThemeSync();
@@ -177,42 +236,96 @@ export function EditorWorkspacePage() {
   });
 
   const dirtyGuard = useDirtyGuard({
-    flushIfAutoSave: autoSaveController.flushAutoSave,
+    flushTabsIfAutoSave: autoSaveController.flushTabsAutoSave,
   });
   const actions = useWorkspaceActions(
     dirtyGuard.runWithGuard,
     autoSaveController,
+    { captureActiveScroll, waitPendingWysiwygInput },
   );
 
-  const [activeHeadingIndex, setActiveHeadingIndex] = useState<number | null>(
-    null,
-  );
-  const wysiwygNavRef = useRef<EditorNavigationHandle | null>(null);
-  const sourceNavRef = useRef<EditorNavigationHandle | null>(null);
+  const hasOpenTabs = tabs.length > 0;
+  const activeEditorMode = activeTab?.editorMode ?? 'wysiwyg';
+  const activeCurrentMarkdown = activeTab?.currentMarkdown ?? '';
+  const activeTabLoaded = Boolean(activeTab?.loaded);
 
   const headings = useMemo(
-    () => (activeDoc ? extractMarkdownHeadings(currentMarkdown) : []),
-    [activeDoc, currentMarkdown],
+    () =>
+      activeTab && activeTab.loaded
+        ? extractMarkdownHeadings(activeCurrentMarkdown)
+        : [],
+    [activeTab, activeCurrentMarkdown],
   );
-  const effectiveSidebarTab: SidebarTab = activeDoc ? sidebarTab : 'files';
+  const effectiveSidebarTab: SidebarTab = activeTab ? sidebarTab : 'files';
   const resolvedActiveHeadingIndex =
-    activeHeadingIndex !== null &&
-    activeHeadingIndex >= 0 &&
-    activeHeadingIndex < headings.length
-      ? activeHeadingIndex
+    activeTab?.activeHeadingIndex !== null &&
+    activeTab?.activeHeadingIndex !== undefined &&
+    activeTab.activeHeadingIndex >= 0 &&
+    activeTab.activeHeadingIndex < headings.length
+      ? activeTab.activeHeadingIndex
       : headings.length > 0
         ? 0
         : null;
 
   useEffect(() => {
-    if (!activeDoc && sidebarTab === 'outline') {
+    if (!activeTab && sidebarTab === 'outline') {
       setSidebarTab('files');
     }
-  }, [activeDoc, sidebarTab, setSidebarTab]);
+  }, [activeTab, sidebarTab, setSidebarTab]);
 
   useEffect(() => {
-    setActiveHeadingIndex(null);
-  }, [docSessionKey]);
+    if (!hasOpenTabs && mobileTabSwitcherOpen) {
+      setMobileTabSwitcherOpen(false);
+    }
+  }, [hasOpenTabs, mobileTabSwitcherOpen]);
+
+  // 维护 LRU 保活标签队列，超出上限淘汰时先捕获滚动锚点快照再卸载
+  useEffect(() => {
+    setCachedTabIds((prev) => {
+      const tabById = new Map(tabs.map((tab) => [tab.id, tab]));
+      const next = prev.filter((id) => {
+        const item = tabById.get(id);
+        return Boolean(item && item.loaded);
+      });
+
+      if (activeTabId) {
+        const active = tabById.get(activeTabId);
+        if (active?.loaded) {
+          const existingIdx = next.indexOf(activeTabId);
+          if (existingIdx >= 0) {
+            next.splice(existingIdx, 1);
+          }
+          next.unshift(activeTabId);
+        }
+      }
+
+      if (next.length > MAX_CACHED_EDITORS) {
+        const evicted = next.splice(MAX_CACHED_EDITORS);
+        for (const evictedId of evicted) {
+          const evictedTab = tabById.get(evictedId);
+          if (!evictedTab) continue;
+          const handle = navHandlesRef.current.get(
+            `${evictedTab.id}:${evictedTab.editorMode}`,
+          );
+          if (handle) {
+            setTabScrollSnapshot(
+              evictedTab.id,
+              evictedTab.editorMode,
+              handle.getScrollSnapshot(),
+            );
+          }
+        }
+      }
+
+      if (
+        next.length === prev.length &&
+        next.every((id, index) => id === prev[index])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [activeTabId, activeTabLoaded, setTabScrollSnapshot, tabs]);
 
   useEffect(() => {
     let active = true;
@@ -260,14 +373,26 @@ export function EditorWorkspacePage() {
     };
   }, []);
 
+  const handleActiveHeadingChange = useCallback(
+    (index: number | null) => {
+      if (activeTabId) {
+        setTabActiveHeading(activeTabId, index);
+      }
+    },
+    [activeTabId, setTabActiveHeading],
+  );
+
   const handleSelectHeading = (heading: OutlineHeading) => {
-    setActiveHeadingIndex(heading.index);
-    const navHandle =
-      editorMode === 'wysiwyg' ? wysiwygNavRef.current : sourceNavRef.current;
+    if (!activeTabId) return;
+    setTabActiveHeading(activeTabId, heading.index);
+    const navHandle = navHandlesRef.current.get(
+      `${activeTabId}:${activeEditorMode}`,
+    );
     navHandle?.scrollToHeading(heading);
   };
 
   useKeyboardShortcuts({
+    hasOpenTabs,
     onSave: () => {
       void actions.handleSave();
     },
@@ -275,25 +400,62 @@ export function EditorWorkspacePage() {
       if (!isMobile) actions.handlePickFile();
     },
     onToggleOutline: () => {
-      if (!isMobile && activeDoc) toggleOutlinePanel();
+      if (!isMobile && activeTab) toggleOutlinePanel();
+    },
+    onCloseTab: () => {
+      if (!isMobile && activeTabId) actions.closeTabWithGuard(activeTabId);
+    },
+    onNextTab: () => {
+      if (!isMobile) actions.cycleTab('next');
+    },
+    onPrevTab: () => {
+      if (!isMobile) actions.cycleTab('prev');
+    },
+    onJumpToTab: (index) => {
+      if (!isMobile) actions.jumpToTab(index);
     },
   });
 
-  const editorSessionKey = `${docSessionKey}-${actions.sourceReturnKey}`;
-  const docParentLabel = getDocParentLabel(activeDoc?.parentDir, workspaceRoot);
+  const cachedIdSet = useMemo(() => {
+    const next = new Set(cachedTabIds);
+    // 同帧立即纳入已加载激活标签，避免首次切入出现一帧空白
+    if (activeTab && activeTab.loaded) {
+      next.add(activeTab.id);
+    }
+    return next;
+  }, [activeTab, cachedTabIds]);
+
+  // 按稳定 tab.id 排序渲染保活槽位，确保拖拽重排顶栏或更新 LRU 时底层 DOM 节点不移动
+  const cachedTabs = useMemo(
+    () =>
+      tabs
+        .filter((tab) => cachedIdSet.has(tab.id) && tab.loaded)
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    [cachedIdSet, tabs],
+  );
+
+  const outlineResetKey = activeTab
+    ? `${activeTab.id}-${activeTab.sessionKey}`
+    : 'empty';
+  const docParentLabel = getDocParentLabel(activeTab?.parentDir, workspaceRoot);
+  const isFirstTabActive =
+    hasOpenTabs && activeTabId !== null && tabs[0]?.id === activeTabId;
 
   const topBarNode = (
     <TopBar
       isMobile={isMobile}
-      docName={activeDoc?.name ?? null}
-      hasDocPath={Boolean(activeDoc?.path)}
+      docName={activeTab?.name ?? null}
+      hasDocPath={Boolean(activeTab?.path)}
       docParentLabel={docParentLabel}
-      isDirty={isDirty}
-      readOnly={activeDoc?.readOnly ?? false}
+      hideDocTitle={!isMobile && hasOpenTabs}
+      openTabCount={tabs.length}
+      onOpenTabSwitcher={() => setMobileTabSwitcherOpen(true)}
+      isDirty={activeTab?.isDirty ?? false}
+      readOnly={activeTab?.readOnly ?? false}
       autoSave={autoSave}
-      saveStatus={saveStatus}
-      saveError={saveError}
-      editorMode={editorMode}
+      saveStatus={activeTab?.saveStatus ?? 'idle'}
+      saveError={activeTab?.saveError ?? null}
+      editorMode={activeEditorMode}
       theme={theme}
       locale={locale}
       onToggleNavigation={() => {
@@ -331,45 +493,89 @@ export function EditorWorkspacePage() {
 
   const editorMainNode = (
     <main
+      ref={editorMainRef}
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col bg-sheet',
+        'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-sheet',
         isMobile && 'pb-[env(safe-area-inset-bottom,0px)]',
       )}
     >
-      {activeDoc ? (
-        editorMode === 'wysiwyg' ? (
-          <MarkdownEditorPane
-            ref={wysiwygNavRef}
-            editorKey={editorSessionKey}
-            docPath={activeDoc.path}
-            docDir={activeDoc.parentDir}
-            portableMarkdown={currentMarkdown}
-            readOnly={activeDoc.readOnly}
-            theme={resolvedTheme}
-            locale={locale}
-            isMobile={isMobile}
-            headingsCount={headings.length}
-            onChangePortable={updateContent}
-            onErrorNotice={(msg) => actions.showNotice(msg, true)}
-            onActiveHeadingChange={setActiveHeadingIndex}
-          />
-        ) : (
-          <div className="min-h-0 flex-1 overflow-hidden">
-            <Suspense fallback={null}>
-              <SourceEditor
-                ref={sourceNavRef}
-                key={docSessionKey}
-                value={currentMarkdown}
-                readOnly={activeDoc.readOnly}
-                theme={resolvedTheme}
-                isMobile={isMobile}
-                headings={headings}
-                onChange={updateContent}
-                onActiveHeadingChange={setActiveHeadingIndex}
-              />
-            </Suspense>
-          </div>
-        )
+      {activeTab ? (
+        <>
+          {cachedTabs.map((tab) => {
+            const isTabActive = tab.id === activeTabId;
+            const slotEditorKey = `${tab.id}-${tab.sessionKey}-${tab.sourceReturnKey}`;
+            const handleKey = `${tab.id}:${tab.editorMode}`;
+            return (
+              <div
+                key={tab.id}
+                aria-hidden={!isTabActive}
+                ref={(el) => {
+                  if (el) {
+                    (el as HTMLElement & { inert?: boolean }).inert = !isTabActive;
+                  }
+                }}
+                className={cn(
+                  'absolute inset-0 flex min-h-0 flex-col bg-sheet',
+                  isTabActive
+                    ? 'visible z-10'
+                    : 'invisible pointer-events-none z-0',
+                )}
+              >
+                {tab.editorMode === 'wysiwyg' ? (
+                  <MarkdownEditorPane
+                    ref={(handle) => registerNavHandle(handleKey, handle)}
+                    editorKey={slotEditorKey}
+                    docPath={tab.path}
+                    docDir={tab.parentDir}
+                    portableMarkdown={tab.currentMarkdown}
+                    readOnly={tab.readOnly}
+                    theme={resolvedTheme}
+                    locale={locale}
+                    isMobile={isMobile}
+                    headingsCount={isTabActive ? headings.length : 0}
+                    isActive={isTabActive}
+                    initialScrollTop={tab.scrollTopWysiwyg}
+                    initialScrollSnapshot={tab.scrollAnchorWysiwyg}
+                    onChangePortable={(next) => updateContent(next, tab.id)}
+                    onErrorNotice={(msg) => actions.showNotice(msg, true)}
+                    onActiveHeadingChange={
+                      isTabActive ? handleActiveHeadingChange : undefined
+                    }
+                    onRecentInput={() => {
+                      lastWysiwygInputAtRef.current = performance.now();
+                    }}
+                  />
+                ) : (
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    <Suspense fallback={null}>
+                      <SourceEditor
+                        ref={(handle) => registerNavHandle(handleKey, handle)}
+                        key={slotEditorKey}
+                        value={tab.currentMarkdown}
+                        readOnly={tab.readOnly}
+                        theme={resolvedTheme}
+                        isMobile={isMobile}
+                        headings={isTabActive ? headings : []}
+                        isActive={isTabActive}
+                        initialScrollTop={tab.scrollTopSource}
+                        initialScrollSnapshot={tab.scrollAnchorSource}
+                        onChange={(next) => updateContent(next, tab.id)}
+                        onActiveHeadingChange={
+                          isTabActive ? handleActiveHeadingChange : undefined
+                        }
+                      />
+                    </Suspense>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {!activeTabLoaded && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-sheet text-text-muted">
+              <Loader2 className="size-5 animate-spin" />
+            </div>
+          )}
+        </>
       ) : (
         <section className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
           <BrandMark className="mb-1 size-11 shrink-0 drop-shadow-xs" />
@@ -421,20 +627,20 @@ export function EditorWorkspacePage() {
           <SidebarTree
             collapsed={!sidebarOpen}
             activeTab={effectiveSidebarTab}
-            hasActiveDoc={activeDoc !== null}
-            docSessionKey={docSessionKey}
+            hasActiveDoc={activeTab !== null}
+            docSessionKey={outlineResetKey}
             headings={headings}
             activeHeadingIndex={resolvedActiveHeadingIndex}
             workspaceRoot={workspaceRoot}
             fileTree={fileTree}
-            activeDocPath={activeDoc?.path ?? null}
+            activeDocPath={activeTab?.path ?? null}
             recentWorkspaces={recentWorkspaces}
             recentFiles={recentFiles}
             onSelectTab={setSidebarTab}
             onSelectHeading={handleSelectHeading}
-            onSelectFile={(path) =>
-              dirtyGuard.runWithGuard(() => actions.loadDocumentByPath(path))
-            }
+            onSelectFile={(path) => {
+              void actions.loadDocumentByPath(path);
+            }}
             onSelectRecentWorkspace={(path) =>
               dirtyGuard.runWithGuard(() => actions.openWorkspaceFolder(path))
             }
@@ -453,11 +659,33 @@ export function EditorWorkspacePage() {
           />
           <div
             className={cn(
-              'flex min-h-0 min-w-0 flex-1 transition-[padding] duration-200',
+              'flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200',
               sidebarOpen ? 'py-2.5 pr-2.5 pl-0' : 'p-2.5',
             )}
           >
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sheet border border-border bg-sheet shadow-sheet transition-[background-color,border-color,box-shadow] duration-200">
+            {hasOpenTabs && (
+              <DocumentTabBar
+                tabs={tabs}
+                activeTabId={activeTabId}
+                onSelectTab={(tabId) => {
+                  void actions.switchToTab(tabId);
+                }}
+                onCloseTab={actions.closeTabWithGuard}
+                onCloseOtherTabs={actions.closeOtherTabsWithGuard}
+                onCloseTabsToRight={actions.closeTabsToRightWithGuard}
+                onCloseAllTabs={actions.closeAllTabsWithGuard}
+                onReorderTabs={actions.reorderTabs}
+                onCreateNote={actions.handleCreateNoteTrigger}
+              />
+            )}
+            <div
+              className={cn(
+                'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-border bg-sheet shadow-sheet transition-[background-color,border-color,box-shadow,border-radius] duration-200',
+                hasOpenTabs && isFirstTabActive
+                  ? 'rounded-b-sheet rounded-tr-sheet rounded-tl-none'
+                  : 'rounded-sheet',
+              )}
+            >
               {topBarNode}
               {editorMainNode}
             </div>
@@ -466,45 +694,64 @@ export function EditorWorkspacePage() {
       )}
 
       {isMobile && (
-        <MobileDrawer
-          open={mobileDrawerOpen}
-          activeTab={effectiveSidebarTab}
-          docSessionKey={docSessionKey}
-          headings={headings}
-          activeHeadingIndex={resolvedActiveHeadingIndex}
-          workspaceRoot={workspaceRoot}
-          fileTree={fileTree}
-          activeDocPath={activeDoc?.path ?? null}
-          hasActiveDoc={activeDoc !== null}
-          onClose={() => setMobileDrawerOpen(false)}
-          onSelectTab={setSidebarTab}
-          onSelectHeading={handleSelectHeading}
-          onSelectFile={(path) =>
-            dirtyGuard.runWithGuard(() => actions.loadDocumentByPath(path))
-          }
-          onCreateNote={(parentDir) => {
-            setMobileDrawerOpen(false);
-            actions.openFileModal({ kind: 'create-file', parentDir });
-          }}
-          onRenameEntry={(node) =>
-            actions.openFileModal({ kind: 'rename', node })
-          }
-          onDeleteEntry={(node) =>
-            actions.openFileModal({ kind: 'delete', node })
-          }
-          onImportNote={actions.handleImportNote}
-          onExportNote={() => {
-            void actions.handleExportNote();
-          }}
-        />
+        <>
+          <MobileDrawer
+            open={mobileDrawerOpen}
+            activeTab={effectiveSidebarTab}
+            docSessionKey={outlineResetKey}
+            headings={headings}
+            activeHeadingIndex={resolvedActiveHeadingIndex}
+            workspaceRoot={workspaceRoot}
+            fileTree={fileTree}
+            activeDocPath={activeTab?.path ?? null}
+            hasActiveDoc={activeTab !== null}
+            onClose={() => setMobileDrawerOpen(false)}
+            onSelectTab={setSidebarTab}
+            onSelectHeading={handleSelectHeading}
+            onSelectFile={(path) => {
+              void actions.loadDocumentByPath(path);
+            }}
+            onCreateNote={(parentDir) => {
+              setMobileDrawerOpen(false);
+              actions.openFileModal({ kind: 'create-file', parentDir });
+            }}
+            onRenameEntry={(node) =>
+              actions.openFileModal({ kind: 'rename', node })
+            }
+            onDeleteEntry={(node) =>
+              actions.openFileModal({ kind: 'delete', node })
+            }
+            onImportNote={actions.handleImportNote}
+            onExportNote={() => {
+              void actions.handleExportNote();
+            }}
+          />
+
+          <MobileTabSwitcher
+            open={mobileTabSwitcherOpen}
+            tabs={tabs}
+            activeTabId={activeTabId}
+            getParentLabel={(parentDir) =>
+              getDocParentLabel(parentDir, workspaceRoot)
+            }
+            onOpenChange={setMobileTabSwitcherOpen}
+            onSelectTab={(tabId) => {
+              void actions.switchToTab(tabId);
+            }}
+            onCloseTab={actions.closeTabWithGuard}
+            onCreateNote={actions.handleCreateNoteTrigger}
+          />
+        </>
       )}
 
       <UnsavedDialog
         open={dirtyGuard.dialogOpen}
-        docName={activeDoc?.name || i18n.untitledName}
+        dirtyTabs={dirtyGuard.dirtyTabs}
         busy={dirtyGuard.busy}
         onSaveAndContinue={() => {
-          void dirtyGuard.handleSaveAndContinue(actions.handleSave);
+          void dirtyGuard.handleSaveAndContinue((tabId) =>
+            actions.handleSave(tabId),
+          );
         }}
         onDiscard={() => {
           void dirtyGuard.handleDiscard();

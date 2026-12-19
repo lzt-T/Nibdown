@@ -7,14 +7,14 @@ import { usePreferencesStore } from '@/stores/preferencesStore';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
-function mountDirtyGuard(flushIfAutoSave?: () => Promise<boolean>) {
+function mountDirtyGuard(flushTabsIfAutoSave?: (tabIds: string[]) => Promise<boolean>) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root: Root = createRoot(container);
   let guard!: ReturnType<typeof useDirtyGuard>;
 
   function Harness() {
-    guard = useDirtyGuard({ flushIfAutoSave });
+    guard = useDirtyGuard({ flushTabsIfAutoSave });
     return null;
   }
 
@@ -44,52 +44,67 @@ describe('useDirtyGuard', () => {
     document.body.innerHTML = '';
   });
 
-  it('flushes silently and runs action when auto-save is enabled for a backed document', async () => {
-    const flushIfAutoSave = vi.fn(async () => {
-      useDocumentStore.getState().markSaved('edited');
+  it('flushes targeted backed dirty tabs silently and runs action when auto-save is enabled', async () => {
+    const flushTabsIfAutoSave = vi.fn(async (tabIds: string[]) => {
+      for (const tabId of tabIds) {
+        useDocumentStore.getState().markSaved('edited', undefined, { tabId });
+      }
       return true;
     });
     const nextAction = vi.fn();
 
-    const mounted = mountDirtyGuard(flushIfAutoSave);
+    const mounted = mountDirtyGuard(flushTabsIfAutoSave);
+    let idA = '';
     act(() => {
-      useDocumentStore.getState().openDocument({
+      idA = useDocumentStore.getState().openDocument({
         path: 'D:/Notes/a.md',
         name: 'a.md',
         parentDir: 'D:/Notes',
         content: 'init',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('edited');
+      useDocumentStore.getState().updateContent('edited', idA);
+      // 另一个未命名脏标签不在 targetTabIds 内，不应阻止关闭 A
+      const idB = useDocumentStore.getState().openUntitled('Untitled.md');
+      useDocumentStore.getState().updateContent('draft', idB);
     });
 
     await act(async () => {
-      mounted.getGuard().runWithGuard(nextAction);
+      mounted.getGuard().runWithGuard(nextAction, { targetTabIds: [idA] });
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(flushIfAutoSave).toHaveBeenCalledTimes(1);
+    expect(flushTabsIfAutoSave).toHaveBeenCalledWith([idA]);
     expect(nextAction).toHaveBeenCalledTimes(1);
     expect(mounted.getGuard().dialogOpen).toBe(false);
 
     mounted.unmount();
   });
 
-  it('falls back to UnsavedDialog when silent flush fails', async () => {
-    const flushIfAutoSave = vi.fn(async () => false);
+  it('flushes backed tabs and prompts only for remaining dirty/untitled tabs', async () => {
+    const flushTabsIfAutoSave = vi.fn(async (tabIds: string[]) => {
+      for (const tabId of tabIds) {
+        useDocumentStore.getState().markSaved('edited-a', undefined, { tabId });
+      }
+      return true;
+    });
     const nextAction = vi.fn();
 
-    const mounted = mountDirtyGuard(flushIfAutoSave);
+    const mounted = mountDirtyGuard(flushTabsIfAutoSave);
+    let idA = '';
+    let idUntitled = '';
     act(() => {
-      useDocumentStore.getState().openDocument({
+      idA = useDocumentStore.getState().openDocument({
         path: 'D:/Notes/a.md',
         name: 'a.md',
         parentDir: 'D:/Notes',
         content: 'init',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('edited');
+      useDocumentStore.getState().updateContent('edited-a', idA);
+      idUntitled = useDocumentStore.getState().openUntitled('Draft.md');
+      useDocumentStore.getState().updateContent('draft', idUntitled);
     });
 
     await act(async () => {
@@ -98,44 +113,91 @@ describe('useDirtyGuard', () => {
       await Promise.resolve();
     });
 
-    expect(flushIfAutoSave).toHaveBeenCalledTimes(1);
+    expect(flushTabsIfAutoSave).toHaveBeenCalledWith([idA]);
     expect(nextAction).not.toHaveBeenCalled();
     expect(mounted.getGuard().dialogOpen).toBe(true);
+    expect(mounted.getGuard().dirtyTabs).toEqual([
+      { id: idUntitled, name: 'Draft.md' },
+    ]);
 
     mounted.unmount();
   });
 
-  it('opens UnsavedDialog directly when auto-save is disabled or document is untitled', () => {
-    const flushIfAutoSave = vi.fn(async () => true);
+  it('falls back to UnsavedDialog when silent flush fails and saves sequentially on confirm', async () => {
+    const flushTabsIfAutoSave = vi.fn(async () => false);
     const nextAction = vi.fn();
 
-    const mounted = mountDirtyGuard(flushIfAutoSave);
-
-    // 手动模式
+    const mounted = mountDirtyGuard(flushTabsIfAutoSave);
+    let idA = '';
+    let idB = '';
     act(() => {
-      usePreferencesStore.getState().setAutoSave(false);
-      useDocumentStore.getState().openDocument({
+      idA = useDocumentStore.getState().openDocument({
         path: 'D:/Notes/a.md',
         name: 'a.md',
         parentDir: 'D:/Notes',
         content: 'init',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('edited');
-      mounted.getGuard().runWithGuard(nextAction);
+      useDocumentStore.getState().updateContent('edited-a', idA);
+      idB = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/b.md',
+        name: 'b.md',
+        parentDir: 'D:/Notes',
+        content: 'init',
+        readOnly: false,
+      });
+      useDocumentStore.getState().updateContent('edited-b', idB);
     });
-    expect(flushIfAutoSave).not.toHaveBeenCalled();
-    expect(nextAction).not.toHaveBeenCalled();
-    expect(mounted.getGuard().dialogOpen).toBe(true);
 
+    await act(async () => {
+      mounted.getGuard().runWithGuard(nextAction);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mounted.getGuard().dialogOpen).toBe(true);
+    expect(mounted.getGuard().dirtyTabs).toHaveLength(2);
+
+    // 模拟第一项保存成功、第二项失败：保留未成功的第二项并阻止继续
+    const saveTab = vi
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    await act(async () => {
+      await mounted.getGuard().handleSaveAndContinue(saveTab);
+    });
+    expect(nextAction).not.toHaveBeenCalled();
+    expect(mounted.getGuard().dirtyTabs).toEqual([{ id: idB, name: 'b.md' }]);
+
+    await act(async () => {
+      await mounted.getGuard().handleSaveAndContinue(saveTab);
+    });
+    expect(nextAction).toHaveBeenCalledTimes(1);
+    expect(mounted.getGuard().dialogOpen).toBe(false);
+
+    mounted.unmount();
+  });
+
+  it('opens UnsavedDialog directly when auto-save is disabled', () => {
+    const flushTabsIfAutoSave = vi.fn(async () => true);
+    const nextAction = vi.fn();
+
+    const mounted = mountDirtyGuard(flushTabsIfAutoSave);
     act(() => {
-      mounted.getGuard().handleCancel();
-      usePreferencesStore.getState().setAutoSave(true);
-      useDocumentStore.getState().openUntitled('Untitled.md');
-      useDocumentStore.getState().updateContent('draft');
+      usePreferencesStore.getState().setAutoSave(false);
+      const id = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/a.md',
+        name: 'a.md',
+        parentDir: 'D:/Notes',
+        content: 'init',
+        readOnly: false,
+      });
+      useDocumentStore.getState().updateContent('edited', id);
       mounted.getGuard().runWithGuard(nextAction);
     });
-    expect(flushIfAutoSave).not.toHaveBeenCalled();
+    expect(flushTabsIfAutoSave).not.toHaveBeenCalled();
     expect(nextAction).not.toHaveBeenCalled();
     expect(mounted.getGuard().dialogOpen).toBe(true);
 

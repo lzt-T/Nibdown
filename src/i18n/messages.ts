@@ -58,8 +58,18 @@ export interface I18nMessages {
   confirm: string;
   unsavedDialogTitle: string;
   unsavedDialogDesc: string;
+  unsavedMultiDialogDesc: string;
   saveAndContinue: string;
   discardChanges: string;
+  tabBarAriaLabel: string;
+  closeTab: string;
+  closeOtherTabs: string;
+  closeTabsToRight: string;
+  closeAllTabs: string;
+  openTabsList: string;
+  openDocumentsTitle: string;
+  openDocumentsCount: string;
+  tabLoadFailedError: string;
   editorPlaceholder: string;
   sourcePlaceholder: string;
   saveBeforeImageError: string;
@@ -167,8 +177,18 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     confirm: '确定',
     unsavedDialogTitle: '有尚未保存的更改',
     unsavedDialogDesc: '当前笔记“{name}”还有未保存的修改，是否先保存再继续？',
+    unsavedMultiDialogDesc: '以下 {count} 篇笔记还有未保存的修改，是否全部保存再继续？',
     saveAndContinue: '保存并继续',
     discardChanges: '放弃更改',
+    tabBarAriaLabel: '已打开文档标签页',
+    closeTab: '关闭',
+    closeOtherTabs: '关闭其他',
+    closeTabsToRight: '关闭右侧',
+    closeAllTabs: '关闭全部',
+    openTabsList: '已打开文档',
+    openDocumentsTitle: '已打开文档',
+    openDocumentsCount: '已打开 {count} 篇文档',
+    tabLoadFailedError: '打开标签页失败',
     editorPlaceholder: '开始书写 Markdown，输入 / 唤起快捷菜单...',
     sourcePlaceholder: '在此编辑原始 Markdown 源码...',
     saveBeforeImageError: '请先保存或新建文档到磁盘，再插入本地图片。',
@@ -274,8 +294,18 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     confirm: 'Confirm',
     unsavedDialogTitle: 'Unsaved Changes',
     unsavedDialogDesc: 'Save changes to "{name}" before continuing?',
+    unsavedMultiDialogDesc: 'Save changes to the {count} notes below before continuing?',
     saveAndContinue: 'Save & Continue',
     discardChanges: 'Discard',
+    tabBarAriaLabel: 'Open document tabs',
+    closeTab: 'Close',
+    closeOtherTabs: 'Close Others',
+    closeTabsToRight: 'Close to the Right',
+    closeAllTabs: 'Close All',
+    openTabsList: 'Open Documents',
+    openDocumentsTitle: 'Open Documents',
+    openDocumentsCount: '{count} open documents',
+    tabLoadFailedError: 'Failed to load tab',
     editorPlaceholder: 'Start writing Markdown, type / for commands...',
     sourcePlaceholder: 'Edit raw Markdown source here...',
     saveBeforeImageError: 'Please save the note to disk before inserting local images.',

@@ -1,3 +1,5 @@
+import type { EditorScrollSnapshot } from '@/types/document';
+
 /** Markdown 标题层级（H1–H6） */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -15,10 +17,16 @@ export interface OutlineHeading {
   line: number;
 }
 
-/** 编辑器暴露给外层页面的大纲跳转句柄 */
+/** 编辑器暴露给外层页面的大纲跳转与滚动位置句柄 */
 export interface EditorNavigationHandle {
   /** 滚动并定位到指定标题 */
   scrollToHeading: (heading: OutlineHeading) => void;
+  /** 读取当前编辑区滚动容器的纵向滚动位置 */
+  getScrollTop: () => number;
+  /** 读取当前编辑区滚动锚点快照（块索引/行号 + 偏移量） */
+  getScrollSnapshot: () => EditorScrollSnapshot;
+  /** 设置当前编辑区滚动容器的纵向滚动位置 */
+  setScrollTop: (top: number) => void;
 }
 
 /** 带有父子层级与缩进深度的扁平大纲树节点 */

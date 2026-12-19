@@ -7,7 +7,7 @@ import {
   type AutoSaveController,
   type UseAutoSaveOptions,
 } from '@/hooks/useAutoSave';
-import { useDocumentStore } from '@/stores/documentStore';
+import { selectActiveTab, useDocumentStore } from '@/stores/documentStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,7 +59,6 @@ describe('useAutoSave', () => {
     vi.useFakeTimers();
     window.localStorage.clear();
     useDocumentStore.getState().clearDocument();
-    useDocumentStore.getState().setEditorMode('source');
     usePreferencesStore.getState().setAutoSave(true);
   });
 
@@ -86,6 +85,7 @@ describe('useAutoSave', () => {
         content: 'init',
         readOnly: false,
       });
+      useDocumentStore.getState().setEditorMode('source');
       useDocumentStore.getState().updateContent('updated');
     });
 
@@ -99,9 +99,86 @@ describe('useAutoSave', () => {
     });
     expect(writeDocument).toHaveBeenCalledTimes(1);
     expect(writeDocument).toHaveBeenCalledWith('D:/Notes/demo.md', 'updated');
-    expect(useDocumentStore.getState().isDirty).toBe(false);
-    expect(useDocumentStore.getState().saveStatus).toBe('saved');
+    expect(selectActiveTab(useDocumentStore.getState())?.isDirty).toBe(false);
+    expect(selectActiveTab(useDocumentStore.getState())?.saveStatus).toBe('saved');
     expect(onErrorNotice).not.toHaveBeenCalled();
+
+    mounted.unmount();
+  });
+
+  it('isolates debounce timers, status, and error deduplication across concurrent tabs', async () => {
+    const writeDocument = vi.fn(async (path: string, _content: string) => {
+      if (path.endsWith('a.md')) {
+        throw new Error('a failed');
+      }
+      return path;
+    });
+    const onErrorNotice = vi.fn();
+
+    const mounted = mountAutoSave({
+      writeDocument,
+      translateError: (err) => (err instanceof Error ? err.message : 'err'),
+      onErrorNotice,
+    });
+
+    let idA = '';
+    let idB = '';
+    act(() => {
+      idA = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/a.md',
+        name: 'a.md',
+        parentDir: 'D:/Notes',
+        content: 'a0',
+        readOnly: false,
+      });
+      useDocumentStore.getState().setEditorMode('source', idA);
+      useDocumentStore.getState().updateContent('a1', idA);
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    // 500ms 后切到 B 并编辑，不应重置 A 的定时器
+    act(() => {
+      idB = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/b.md',
+        name: 'b.md',
+        parentDir: 'D:/Notes',
+        content: 'b0',
+        readOnly: false,
+      });
+      useDocumentStore.getState().setEditorMode('source', idB);
+      useDocumentStore.getState().updateContent('b1', idB);
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(writeDocument).toHaveBeenCalledTimes(1);
+    expect(writeDocument).toHaveBeenCalledWith('D:/Notes/a.md', 'a1');
+    expect(onErrorNotice).toHaveBeenCalledTimes(1);
+    expect(onErrorNotice).toHaveBeenCalledWith('a failed');
+    expect(
+      useDocumentStore.getState().tabs.find((tab) => tab.id === idA)?.saveStatus,
+    ).toBe('error');
+    expect(
+      useDocumentStore.getState().tabs.find((tab) => tab.id === idB)?.isDirty,
+    ).toBe(true);
+
+    // 再过 500ms，B 应独立落盘且不重复触发 A 的报错
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(writeDocument).toHaveBeenCalledTimes(2);
+    expect(writeDocument).toHaveBeenLastCalledWith('D:/Notes/b.md', 'b1');
+    expect(onErrorNotice).toHaveBeenCalledTimes(1);
+    expect(
+      useDocumentStore.getState().tabs.find((tab) => tab.id === idB)?.saveStatus,
+    ).toBe('saved');
+    expect(
+      useDocumentStore.getState().tabs.find((tab) => tab.id === idA)?.saveStatus,
+    ).toBe('error');
 
     mounted.unmount();
   });
@@ -115,8 +192,9 @@ describe('useAutoSave', () => {
     });
 
     act(() => {
-      useDocumentStore.getState().openUntitled('Untitled.md');
-      useDocumentStore.getState().updateContent('draft');
+      const id = useDocumentStore.getState().openUntitled('Untitled.md');
+      useDocumentStore.getState().setEditorMode('source', id);
+      useDocumentStore.getState().updateContent('draft', id);
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS + 100);
@@ -140,9 +218,9 @@ describe('useAutoSave', () => {
     mounted.unmount();
   });
 
-  it('immediately saves pending edits when toggling auto-save from off to on', async () => {
+  it('immediately saves all pending dirty tabs when toggling auto-save from off to on', async () => {
     usePreferencesStore.getState().setAutoSave(false);
-    const writeDocument = vi.fn().mockResolvedValue('D:/Notes/toggle.md');
+    const writeDocument = vi.fn(async (path: string) => path);
     const mounted = mountAutoSave({
       writeDocument,
       translateError: (err) => String(err),
@@ -150,14 +228,24 @@ describe('useAutoSave', () => {
     });
 
     act(() => {
-      useDocumentStore.getState().openDocument({
-        path: 'D:/Notes/toggle.md',
-        name: 'toggle.md',
+      const idA = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/t1.md',
+        name: 't1.md',
         parentDir: 'D:/Notes',
         content: 'a',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('b');
+      useDocumentStore.getState().setEditorMode('source', idA);
+      useDocumentStore.getState().updateContent('a-edited', idA);
+      const idB = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/t2.md',
+        name: 't2.md',
+        parentDir: 'D:/Notes',
+        content: 'b',
+        readOnly: false,
+      });
+      useDocumentStore.getState().setEditorMode('source', idB);
+      useDocumentStore.getState().updateContent('b-edited', idB);
     });
 
     await act(async () => {
@@ -167,15 +255,17 @@ describe('useAutoSave', () => {
 
     await act(async () => {
       usePreferencesStore.getState().setAutoSave(true);
+      await Promise.resolve();
     });
-    expect(writeDocument).toHaveBeenCalledTimes(1);
-    expect(writeDocument).toHaveBeenCalledWith('D:/Notes/toggle.md', 'b');
-    expect(useDocumentStore.getState().isDirty).toBe(false);
+    expect(writeDocument).toHaveBeenCalledTimes(2);
+    expect(writeDocument).toHaveBeenCalledWith('D:/Notes/t1.md', 'a-edited');
+    expect(writeDocument).toHaveBeenCalledWith('D:/Notes/t2.md', 'b-edited');
+    expect(useDocumentStore.getState().tabs.every((tab) => !tab.isDirty)).toBe(true);
 
     mounted.unmount();
   });
 
-  it('serializes overlapping writes and coalesces edits arriving during save', async () => {
+  it('serializes overlapping writes per tab and coalesces edits arriving during save', async () => {
     const firstWrite = createDeferred<string>();
     const secondWrite = createDeferred<string>();
     let activeWrites = 0;
@@ -197,14 +287,15 @@ describe('useAutoSave', () => {
     });
 
     act(() => {
-      useDocumentStore.getState().openDocument({
+      const id = useDocumentStore.getState().openDocument({
         path: 'D:/Notes/serial.md',
         name: 'serial.md',
         parentDir: 'D:/Notes',
         content: 'v0',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('v1');
+      useDocumentStore.getState().setEditorMode('source', id);
+      useDocumentStore.getState().updateContent('v1', id);
     });
 
     await act(async () => {
@@ -227,40 +318,42 @@ describe('useAutoSave', () => {
     expect(maxConcurrentWrites).toBe(1);
     expect(writeDocument).toHaveBeenCalledTimes(2);
     expect(writeDocument).toHaveBeenLastCalledWith('D:/Notes/serial.md', 'v3');
-    expect(useDocumentStore.getState().currentMarkdown).toBe('v3');
-    expect(useDocumentStore.getState().isDirty).toBe(true);
+    expect(selectActiveTab(useDocumentStore.getState())?.currentMarkdown).toBe('v3');
+    expect(selectActiveTab(useDocumentStore.getState())?.isDirty).toBe(true);
 
     await act(async () => {
       secondWrite.resolve('D:/Notes/serial.md');
       await Promise.resolve();
     });
-    expect(useDocumentStore.getState().isDirty).toBe(false);
-    expect(useDocumentStore.getState().saveStatus).toBe('saved');
+    expect(selectActiveTab(useDocumentStore.getState())?.isDirty).toBe(false);
+    expect(selectActiveTab(useDocumentStore.getState())?.saveStatus).toBe('saved');
 
     mounted.unmount();
   });
 
-  it('cancels pending debounce on saveNow and flushes on blur/visibilitychange', async () => {
-    const writeDocument = vi.fn().mockResolvedValue('D:/Notes/flush.md');
+  it('cancels pending debounce on saveNow and flushes all dirty tabs on blur/visibilitychange', async () => {
+    const writeDocument = vi.fn(async (path: string) => path);
     const mounted = mountAutoSave({
       writeDocument,
       translateError: (err) => String(err),
       onErrorNotice: vi.fn(),
     });
 
+    let idA = '';
     act(() => {
-      useDocumentStore.getState().openDocument({
+      idA = useDocumentStore.getState().openDocument({
         path: 'D:/Notes/flush.md',
         name: 'flush.md',
         parentDir: 'D:/Notes',
         content: '0',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('1');
+      useDocumentStore.getState().setEditorMode('source', idA);
+      useDocumentStore.getState().updateContent('1', idA);
     });
 
     await act(async () => {
-      const ok = await mounted.getController().saveNow();
+      const ok = await mounted.getController().saveNow(idA);
       expect(ok).toBe(true);
     });
     expect(writeDocument).toHaveBeenCalledTimes(1);
@@ -274,7 +367,7 @@ describe('useAutoSave', () => {
 
     // 窗口失焦触发尽力 Flush
     act(() => {
-      useDocumentStore.getState().updateContent('2');
+      useDocumentStore.getState().updateContent('2', idA);
     });
     await act(async () => {
       window.dispatchEvent(new Event('blur'));
@@ -285,7 +378,7 @@ describe('useAutoSave', () => {
 
     // 移动端切后台（visibilityState === 'hidden'）触发尽力 Flush
     act(() => {
-      useDocumentStore.getState().updateContent('3');
+      useDocumentStore.getState().updateContent('3', idA);
     });
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
@@ -320,14 +413,15 @@ describe('useAutoSave', () => {
     });
 
     act(() => {
-      useDocumentStore.getState().openDocument({
+      const id = useDocumentStore.getState().openDocument({
         path: 'D:/Notes/fail.md',
         name: 'fail.md',
         parentDir: 'D:/Notes',
         content: 'old',
         readOnly: false,
       });
-      useDocumentStore.getState().updateContent('new');
+      useDocumentStore.getState().setEditorMode('source', id);
+      useDocumentStore.getState().updateContent('new', id);
     });
 
     await act(async () => {
@@ -336,8 +430,8 @@ describe('useAutoSave', () => {
     expect(writeDocument).toHaveBeenCalledTimes(1);
     expect(onErrorNotice).toHaveBeenCalledTimes(1);
     expect(onErrorNotice).toHaveBeenCalledWith('disk full');
-    expect(useDocumentStore.getState().saveStatus).toBe('error');
-    expect(useDocumentStore.getState().isDirty).toBe(true);
+    expect(selectActiveTab(useDocumentStore.getState())?.saveStatus).toBe('error');
+    expect(selectActiveTab(useDocumentStore.getState())?.isDirty).toBe(true);
 
     // 失焦或继续等待也不应反复自动重试
     await act(async () => {
@@ -353,8 +447,49 @@ describe('useAutoSave', () => {
       expect(ok).toBe(true);
     });
     expect(writeDocument).toHaveBeenCalledTimes(2);
-    expect(useDocumentStore.getState().isDirty).toBe(false);
-    expect(useDocumentStore.getState().saveStatus).toBe('saved');
+    expect(selectActiveTab(useDocumentStore.getState())?.isDirty).toBe(false);
+    expect(selectActiveTab(useDocumentStore.getState())?.saveStatus).toBe('saved');
+
+    mounted.unmount();
+  });
+
+  it('flushes departing tab in background via flushTabAutoSave', async () => {
+    const writeDocument = vi.fn(async (path: string) => path);
+    const mounted = mountAutoSave({
+      writeDocument,
+      translateError: (err) => String(err),
+      onErrorNotice: vi.fn(),
+    });
+
+    let idA = '';
+    act(() => {
+      idA = useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/a.md',
+        name: 'a.md',
+        parentDir: 'D:/Notes',
+        content: 'a0',
+        readOnly: false,
+      });
+      useDocumentStore.getState().setEditorMode('source', idA);
+      useDocumentStore.getState().updateContent('a-edited', idA);
+      useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/b.md',
+        name: 'b.md',
+        parentDir: 'D:/Notes',
+        content: 'b0',
+        readOnly: false,
+      });
+    });
+
+    await act(async () => {
+      const ok = await mounted.getController().flushTabAutoSave(idA);
+      expect(ok).toBe(true);
+    });
+    expect(writeDocument).toHaveBeenCalledWith('D:/Notes/a.md', 'a-edited');
+    expect(
+      useDocumentStore.getState().tabs.find((tab) => tab.id === idA)?.isDirty,
+    ).toBe(false);
+    expect(selectActiveTab(useDocumentStore.getState())?.name).toBe('b.md');
 
     mounted.unmount();
   });

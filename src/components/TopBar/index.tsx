@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   Download,
   File,
   FilePlus2,
@@ -48,6 +49,12 @@ interface TopBarProps {
   docName: string | null;
   hasDocPath: boolean;
   docParentLabel?: string | null;
+  /** 桌面端展示融合标签栏时隐藏重复的大号文档名 */
+  hideDocTitle?: boolean;
+  /** 移动端已打开标签数量（用于切换器角标） */
+  openTabCount?: number;
+  /** 移动端点击文档名打开已打开文档切换器 */
+  onOpenTabSwitcher?: () => void;
   isDirty: boolean;
   readOnly: boolean;
   autoSave: boolean;
@@ -106,6 +113,9 @@ export function TopBar({
   docName,
   hasDocPath,
   docParentLabel = null,
+  hideDocTitle = false,
+  openTabCount = 0,
+  onOpenTabSwitcher,
   isDirty,
   readOnly,
   autoSave,
@@ -202,21 +212,45 @@ export function TopBar({
             <FilePlus2 className="size-4" />
           </Button>
 
-          <div className="flex min-w-0 items-center gap-1.5 px-1">
-            <span className="max-w-[108px] truncate text-[13.5px] font-semibold">
-              {docName || i18n.appName}
-            </span>
-            {isDirty && (
-              <span
-                className="size-[7px] shrink-0 rounded-full bg-accent-brand"
-                title={i18n.unsaved}
-                aria-label={i18n.unsaved}
-              />
-            )}
-            {readOnly && (
-              <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
-            )}
-          </div>
+          {docName && openTabCount > 0 && onOpenTabSwitcher ? (
+            <button
+              type="button"
+              onClick={onOpenTabSwitcher}
+              aria-label={`${docName}, ${openTabCount}`}
+              className="flex min-w-0 items-center gap-1.5 rounded-sm px-1.5 py-1 text-left outline-none transition-colors hover:bg-hover active:bg-active focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              <span className="max-w-[96px] truncate text-[13.5px] font-semibold">
+                {docName}
+              </span>
+              {isDirty && (
+                <span
+                  className="size-[7px] shrink-0 rounded-full bg-accent-brand"
+                  title={i18n.unsaved}
+                  aria-label={i18n.unsaved}
+                />
+              )}
+              <span className="shrink-0 rounded-full bg-surface px-1.5 py-0.5 text-[10.5px] font-medium leading-none tabular-nums text-muted-foreground">
+                {openTabCount}
+              </span>
+              <ChevronDown className="size-3.5 shrink-0 text-text-muted" />
+            </button>
+          ) : (
+            <div className="flex min-w-0 items-center gap-1.5 px-1">
+              <span className="max-w-[108px] truncate text-[13.5px] font-semibold">
+                {docName || i18n.appName}
+              </span>
+              {isDirty && (
+                <span
+                  className="size-[7px] shrink-0 rounded-full bg-accent-brand"
+                  title={i18n.unsaved}
+                  aria-label={i18n.unsaved}
+                />
+              )}
+              {readOnly && (
+                <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex min-w-0 items-center gap-1">
@@ -428,30 +462,51 @@ export function TopBar({
           <TooltipContent>{i18n.newNote}</TooltipContent>
         </Tooltip>
 
-        <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
+        {(!hideDocTitle || (docName && (docParentLabel || readOnly))) && (
+          <>
+            <span
+              aria-hidden="true"
+              className="mx-1 h-4 w-px shrink-0 bg-border"
+            />
 
-        <div className="flex min-w-0 flex-col justify-center">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="max-w-[240px] truncate text-[13.5px] font-semibold leading-tight text-foreground">
-              {docName || i18n.appName}
-            </span>
-            {isDirty && (
-              <span
-                className="size-[7px] shrink-0 rounded-full bg-accent-brand"
-                title={i18n.unsaved}
-                aria-label={i18n.unsaved}
-              />
-            )}
-            {readOnly && (
-              <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
-            )}
-          </div>
-          {docName && docParentLabel && (
-            <span className="max-w-[240px] truncate text-[11px] leading-tight text-text-muted">
-              {docParentLabel}
-            </span>
-          )}
-        </div>
+            <div className="flex min-w-0 flex-col justify-center">
+              {!hideDocTitle && (
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="max-w-[240px] truncate text-[13.5px] font-semibold leading-tight text-foreground">
+                    {docName || i18n.appName}
+                  </span>
+                  {isDirty && (
+                    <span
+                      className="size-[7px] shrink-0 rounded-full bg-accent-brand"
+                      title={i18n.unsaved}
+                      aria-label={i18n.unsaved}
+                    />
+                  )}
+                  {readOnly && (
+                    <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
+                  )}
+                </div>
+              )}
+              {hideDocTitle && docName && (
+                <div className="flex min-w-0 items-center gap-2">
+                  {docParentLabel && (
+                    <span className="max-w-[260px] truncate text-[12px] leading-tight text-text-muted">
+                      {docParentLabel}
+                    </span>
+                  )}
+                  {readOnly && (
+                    <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
+                  )}
+                </div>
+              )}
+              {!hideDocTitle && docName && docParentLabel && (
+                <span className="max-w-[240px] truncate text-[11px] leading-tight text-text-muted">
+                  {docParentLabel}
+                </span>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex items-center justify-center">{modeSwitcher}</div>

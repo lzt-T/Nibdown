@@ -286,6 +286,16 @@
   --zt-accent: var(--nb-accent);
 }
 
+/* 隐藏桌面端横向标签栏原生滚动条，同时保留滚轮与触摸横滚能力 */
+.nb-tab-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nb-tab-strip::-webkit-scrollbar {
+  display: none;
+}
+
 /* Sonner 底部通知避让移动端安全区与软键盘偏移 */
 [data-sonner-toaster][data-y-position='bottom'] {
   bottom: calc(

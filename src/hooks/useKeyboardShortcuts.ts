@@ -1,19 +1,47 @@
 import { useEffect } from 'react';
 
 interface KeyboardShortcutHandlers {
+  hasOpenTabs?: boolean;
   onSave: () => void;
   onOpenFile: () => void;
   onToggleOutline?: () => void;
+  onCloseTab?: () => void;
+  onNextTab?: () => void;
+  onPrevTab?: () => void;
+  onJumpToTab?: (oneBasedIndex: number) => void;
 }
 
-/** 全局键盘快捷键监听（保存 Ctrl/Cmd+S、打开文件 Ctrl/Cmd+O、切换大纲 Ctrl/Cmd+Shift+L） */
+/** 全局键盘快捷键监听（保存、打开、大纲及多标签关闭/轮切/数字直达） */
 export function useKeyboardShortcuts({
+  hasOpenTabs = false,
   onSave,
   onOpenFile,
   onToggleOutline,
+  onCloseTab,
+  onNextTab,
+  onPrevTab,
+  onJumpToTab,
 }: KeyboardShortcutHandlers): void {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Ctrl+Tab / Ctrl+Shift+Tab 统一使用 Ctrl 修饰，避开 macOS 系统 Cmd+Tab 切换应用
+      if (
+        event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        event.key === 'Tab' &&
+        hasOpenTabs
+      ) {
+        if (event.shiftKey && onPrevTab) {
+          event.preventDefault();
+          onPrevTab();
+        } else if (!event.shiftKey && onNextTab) {
+          event.preventDefault();
+          onNextTab();
+        }
+        return;
+      }
+
       const mod = event.ctrlKey || event.metaKey;
       if (!mod || event.altKey) return;
 
@@ -33,12 +61,28 @@ export function useKeyboardShortcuts({
       } else if (key === 'o') {
         event.preventDefault();
         onOpenFile();
+      } else if (key === 'w' && hasOpenTabs && onCloseTab) {
+        // 在捕获阶段拦截，防止宿主 WebView 直接关闭窗口
+        event.preventDefault();
+        onCloseTab();
+      } else if (/^[1-9]$/.test(key) && hasOpenTabs && onJumpToTab) {
+        event.preventDefault();
+        onJumpToTab(Number(key));
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
-  }, [onSave, onOpenFile, onToggleOutline]);
+  }, [
+    hasOpenTabs,
+    onCloseTab,
+    onJumpToTab,
+    onNextTab,
+    onOpenFile,
+    onPrevTab,
+    onSave,
+    onToggleOutline,
+  ]);
 }
