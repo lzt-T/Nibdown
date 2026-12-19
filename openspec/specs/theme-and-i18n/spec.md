@@ -29,6 +29,10 @@ The system SHALL allow users to switch between `light`, `dark`, and `system` the
 - **WHEN** the theme setting is `system` and the operating system appearance switches between light and dark
 - **THEN** the system updates the active shell and editor theme automatically to match the OS preference
 
+#### Scenario: Android system bars match resolved theme polarity
+- **WHEN** Nibdown runs on Android and the resolved theme initializes, switches explicitly, or follows an OS appearance change
+- **THEN** the system sets dark status-bar and navigation-bar icons when the resolved theme is `light` and light icons when the resolved theme is `dark`, while non-Android or non-Tauri runtimes ignore the native call without emitting unhandled errors
+
 ### Requirement: Persistent bilingual localization
 The system SHALL support `zh-CN` and `en-US` interface languages, persist the selection across sessions, and synchronize all shell copy and built-in editor UI text.
 

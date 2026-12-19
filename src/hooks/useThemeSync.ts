@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { setSystemBarTheme } from '@/services/systemUi/systemUiService';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 
 /** 同步系统深浅色监听、DOM 主题属性与 Tauri 原生窗口主题 */
@@ -10,6 +11,8 @@ export function useThemeSync(): void {
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
+    // 同步 Android 系统状态栏与导航栏图标明暗极性（非 Android/非 Tauri 内部静默忽略）
+    void setSystemBarTheme(resolvedTheme);
     // 同步原生窗口主题（移动端、无窗口接口或 Linux 窗口管理器不支持时安全忽略）
     try {
       const win = getCurrentWindow();

@@ -42,6 +42,19 @@
   --nb-segmented-active-border: rgba(15, 23, 42, 0.06);
   --nb-viewport-height: 100dvh;
   --nb-keyboard-offset: 0px;
+  --nb-safe-area-top: var(--nb-native-safe-top, env(safe-area-inset-top, 0px));
+  --nb-safe-area-right: var(
+    --nb-native-safe-right,
+    env(safe-area-inset-right, 0px)
+  );
+  --nb-safe-area-bottom: var(
+    --nb-native-safe-bottom,
+    env(safe-area-inset-bottom, 0px)
+  );
+  --nb-safe-area-left: var(
+    --nb-native-safe-left,
+    env(safe-area-inset-left, 0px)
+  );
 
   /* shadcn/ui 晴空釉瓷语义 Token 映射（全 hex/rgba） */
   --background: var(--nb-bg-sheet);
@@ -160,7 +173,7 @@
 
   html,
   body,
-  #root {
+  :where(#root) {
     margin: 0;
     padding: 0;
     width: 100%;
@@ -396,6 +409,6 @@
 /* Sonner 底部通知避让移动端安全区与软键盘偏移 */
 [data-sonner-toaster][data-y-position='bottom'] {
   bottom: calc(
-    20px + env(safe-area-inset-bottom, 0px) + var(--nb-keyboard-offset, 0px)
+    20px + var(--nb-safe-area-bottom) + var(--nb-keyboard-offset, 0px)
   ) !important;
 }

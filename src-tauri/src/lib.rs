@@ -4,6 +4,7 @@ pub mod external_open;
 pub mod fs;
 pub mod protocol;
 pub mod state;
+pub mod system_ui;
 pub mod updater;
 
 use std::path::PathBuf;
@@ -66,7 +67,8 @@ pub fn run() {
     #[cfg(target_os = "android")]
     let app = app
         .plugin(updater::android::init_plugin())
-        .plugin(external_open::init_plugin());
+        .plugin(external_open::init_plugin())
+        .plugin(system_ui::init_plugin());
 
     let app = app
         .setup(|app| {
@@ -115,6 +117,8 @@ pub fn run() {
             commands::updater::can_install_apk,
             commands::updater::open_install_permission_settings,
             commands::updater::install_downloaded_apk,
+            commands::system_ui::set_system_bar_theme,
+            commands::system_ui::get_safe_area_insets,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

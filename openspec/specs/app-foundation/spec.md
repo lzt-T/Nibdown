@@ -45,8 +45,8 @@ The system SHALL adapt its workspace navigation, toolbar layout, and viewport sp
 - **THEN** the system displays a tooltip containing the action label and, where applicable, the platform-appropriate keyboard shortcut hint
 
 #### Scenario: Mobile layout uses drawer navigation and safe-area insets
-- **WHEN** the viewport runs in mobile layout mode
-- **THEN** the system removes outer tray margins and sheet corner rounding so the editor expands edge-to-edge, hides the persistent sidebar into a toggleable slide-in drawer with a pill-shaped `Files | Outline` segmented switch (auto-closing the drawer after selecting an outline heading), and applies system safe-area insets so controls remain unobstructed by notches or navigation bars
+- **WHEN** the viewport runs in mobile layout mode on Android Edge-to-Edge (gesture bar, three-button navigation bar, or landscape cutout) or iOS
+- **THEN** the system removes outer tray margins and sheet corner rounding so the editor expands edge-to-edge while preserving immersive system-bar overlays, hides the persistent sidebar into a toggleable slide-in drawer with a pill-shaped `Files | Outline` segmented switch (auto-closing the drawer after selecting an outline heading), and applies unified safe-area insets across the workspace root, active editor canvas (both rich-text and source cached slots with seamless sheet background), side drawer, bottom tab switcher, overflow menu, and toast notifications so interactive controls remain unobstructed by notches, gesture bars, or navigation bars
 
 #### Scenario: Mobile top bar groups secondary actions into an overflow menu
 - **WHEN** the viewport runs in mobile layout mode
@@ -57,7 +57,7 @@ The system SHALL adjust the active editor viewport when an on-screen virtual key
 
 #### Scenario: Soft keyboard opens while editing on mobile
 - **WHEN** the mobile user focuses the editor and the virtual keyboard opens
-- **THEN** the system resizes or scrolls the editable container and offsets active toast notifications so the active cursor position, editor controls, and notifications remain visible above the keyboard and safe-area insets
+- **THEN** the system resizes or scrolls the editable container, resets Android's native bottom safe-area inset to `0` while the IME is visible so it does not stack twice above the keyboard, and offsets active toast notifications so the active cursor position, editor controls, and notifications remain visible above the keyboard without extra bottom gap
 
 ### Requirement: Accessible overlay behavior and notification queue
 The system SHALL provide accessible modal dialogs, drawers, menus, and queued toast notifications across desktop and mobile shell controls.
@@ -93,6 +93,10 @@ The system SHALL keep shell styling compatible with the application's minimum su
 - **WHEN** the production frontend bundle is compiled
 - **THEN** the CSS bundle contains no residual `@layer` declarations, pre-flattened third-party editor styles (such as `zt-react-milkdown/style.css`) are not subjected to a second cascade-layer flattening pass that inflates `:not(#\#)` selector depth, and Nibdown's editor canvas overrides remain effective
 
+#### Scenario: Flattened base resets never outrank editor or utility styles
+- **WHEN** the production frontend stylesheet containing Tailwind cascade layers is flattened
+- **THEN** base reset (Preflight) selectors and extracted pure custom-property layers emit zero `:not(#\#)` wrappers, cascade precedence preserves `properties < theme < base < components < utilities < unlayered`, total selector specificity depth stays bounded (never exceeding unlayered rules at 3 `:not(#\#)` wrappers), and embedded editor typography, spacing, borders, and canvas overrides remain intact without regressing mobile drawer performance
+
 ### Requirement: Android external Markdown intent integration
 The system SHALL declare WeChat-compatible Android View and Share intent filters for Markdown and text documents without wildcard MIME noise, stage incoming content URIs immediately, clean up staged data after consumption, and preserve existing security boundaries.
 
@@ -103,3 +107,14 @@ The system SHALL declare WeChat-compatible Android View and Share intent filters
 #### Scenario: External content URI is staged immediately and cleaned up without relaxing security boundaries
 - **WHEN** the Android app receives an external document intent during cold launch or warm resume
 - **THEN** the native layer immediately reads, validates, and stages accepted content into app-private cache storage while the temporary URI grant is active, removes the staged file after consumption, keeps the frontend Content Security Policy unchanged, and retains ProGuard/R8 rules preventing release stripping of the native bridge plugin
+
+### Requirement: Android native safe-area inset bridging and release retention
+The system SHALL bridge Android `systemBars` and `displayCutout` insets into the WebView as CSS custom properties, replay cached insets across navigation and lifecycle transitions, preserve existing security boundaries, and retain the native bridge plugin under release shrinking.
+
+#### Scenario: Native insets survive cold launch, resume, and rotation
+- **WHEN** the Android app launches cold, resumes from background, commits a main-frame navigation, or changes orientation/navigation mode
+- **THEN** the native layer applies and replays the latest CSS-pixel-converted safe-area insets to the WebView root and exposes a pull command for frontend startup fallback
+
+#### Scenario: Safe-area bridge preserves CSP, capabilities, and release builds
+- **WHEN** the Android release package is compiled with R8/ProGuard optimization enabled
+- **THEN** the frontend Content Security Policy and host capability allowlist remain unchanged, and ProGuard rules retain `SystemUiPlugin` and its argument classes from stripping

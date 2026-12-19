@@ -59,7 +59,7 @@ export function MobileTabSwitcher({
     <Sheet open={resolvedOpen} onOpenChange={handleOpenChange}>
       <SheetContent
         side="bottom"
-        className="max-h-[70dvh] rounded-t-sheet bg-sheet pb-[env(safe-area-inset-bottom,0px)]"
+        className="max-h-[70dvh] rounded-t-sheet bg-sheet pr-[var(--nb-safe-area-right)] pb-[var(--nb-safe-area-bottom)] pl-[var(--nb-safe-area-left)]"
         onOpenAutoFocus={preventTouchAutoFocus}
         onCloseAutoFocus={preventTouchAutoFocus}
       >

@@ -149,7 +149,7 @@ export function MobileDrawer({
     >
       <SheetContent
         side="left"
-        className="pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+        className="pt-[var(--nb-safe-area-top)] pb-[var(--nb-safe-area-bottom)] pl-[var(--nb-safe-area-left)]"
         aria-describedby={undefined}
         onOpenAutoFocus={preventTouchAutoFocus}
         onCloseAutoFocus={preventTouchAutoFocus}

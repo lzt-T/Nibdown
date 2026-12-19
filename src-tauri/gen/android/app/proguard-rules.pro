@@ -14,3 +14,14 @@
   public <init>(android.app.Activity);
   @app.tauri.annotation.Command public <methods>;
 }
+
+# 保留 Tauri Android 系统 UI 安全区与系统栏极性桥接插件，避免 Release R8/ProGuard 优化裁剪
+-keep class io.github.nibdown.app.SystemUiPlugin {
+  public <init>(android.app.Activity);
+  @app.tauri.annotation.Command public <methods>;
+}
+
+-keep class io.github.nibdown.app.SystemBarAppearanceArgs {
+  <fields>;
+  public <init>(...);
+}

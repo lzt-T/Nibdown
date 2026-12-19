@@ -62,6 +62,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.resolve.outputs.tag }}
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -100,6 +101,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           TAG: ${{ steps.resolve.outputs.tag }}
           IS_PRERELEASE: ${{ steps.resolve.outputs.is_prerelease }}
         run: |
@@ -112,7 +114,13 @@ jobs:
             fi
             echo "复用已有 Draft Release: $TAG (id=$RELEASE_ID)"
           else
-            CREATE_ARGS=(release create "$TAG" --draft --generate-notes --title "$TAG")
+            RELEASE_NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+            node scripts/extract-release-notes.mjs \
+              --tag "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --release-notes-out "$RELEASE_NOTES_FILE"
+
+            CREATE_ARGS=(release create "$TAG" --draft --notes-file "$RELEASE_NOTES_FILE" --title "$TAG")
             if [ "$IS_PRERELEASE" = "true" ]; then
               CREATE_ARGS+=(--prerelease)
             fi
@@ -304,6 +312,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.tag }}
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -326,7 +335,12 @@ jobs:
           RELEASE_JSON="${RUNNER_TEMP}/release.json"
           SIGS_DIR="${RUNNER_TEMP}/sigs"
           OUT_DIR="${RUNNER_TEMP}/manifests"
+          UPDATER_NOTES_FILE="${RUNNER_TEMP}/updater-notes.txt"
           mkdir -p "$SIGS_DIR" "$OUT_DIR"
+
+          node scripts/extract-release-notes.mjs \
+            --tag "$TAG" \
+            --updater-notes-out "$UPDATER_NOTES_FILE"
 
           gh release view "$TAG" --json assets,body > "$RELEASE_JSON"
           gh release download "$TAG" -p '*.sig' --dir "$SIGS_DIR" --clobber
@@ -335,6 +349,7 @@ jobs:
           node scripts/generate-updater-manifests.mjs \
             --version "$VERSION" \
             --pub-date "$PUB_DATE" \
+            --notes-file "$UPDATER_NOTES_FILE" \
             --assets-json "$RELEASE_JSON" \
             --sigs-dir "$SIGS_DIR" \
             --android-meta "${RUNNER_TEMP}/android-meta/android-meta.json" \

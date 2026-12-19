@@ -40,6 +40,9 @@ interface UpdateDialogProps {
   onOpenReleases: () => void;
 }
 
+// 移动端全宽按钮适当增高以适配触控热区，桌面端恢复标准 32px 高度
+const ACTION_BUTTON_CLASS = 'h-9 sm:h-[32px]';
+
 // 错误码到双语提示文案的映射表
 const ERROR_MESSAGE_KEY_MAP: Record<string, keyof I18nMessages> = {
   UPDATE_CHECKSUM_MISMATCH: 'updateErrorChecksum',
@@ -203,15 +206,22 @@ export function UpdateDialog({
           </div>
         )}
 
-        <DialogFooter className="flex-wrap justify-between gap-2 sm:justify-end">
+        <DialogFooter className="flex-col-reverse items-stretch justify-start gap-2 sm:flex-row sm:items-center sm:justify-end">
           {status === 'checking' && (
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              variant="outline"
+              className={ACTION_BUTTON_CLASS}
+              onClick={() => onOpenChange(false)}
+            >
               {i18n.updateClose}
             </Button>
           )}
 
           {status === 'upToDate' && (
-            <Button onClick={() => onOpenChange(false)}>
+            <Button
+              className={ACTION_BUTTON_CLASS}
+              onClick={() => onOpenChange(false)}
+            >
               {i18n.updateClose}
             </Button>
           )}
@@ -221,22 +231,26 @@ export function UpdateDialog({
               <Button
                 variant="ghost"
                 size="sm"
-                className="mr-auto text-muted-foreground"
+                className="h-8 text-muted-foreground sm:mr-auto sm:-ml-2 sm:h-7"
                 onClick={onSkipVersion}
               >
                 {i18n.updateSkipVersion}
               </Button>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button
+                variant="outline"
+                className={ACTION_BUTTON_CLASS}
+                onClick={() => onOpenChange(false)}
+              >
                 {i18n.updateLater}
               </Button>
               {manualOnly ? (
-                <Button onClick={onOpenReleases}>
-                  <ExternalLink />
+                <Button className={ACTION_BUTTON_CLASS} onClick={onOpenReleases}>
+                  <ExternalLink className="size-3.5" />
                   <span>{i18n.updateOpenReleases}</span>
                 </Button>
               ) : (
-                <Button onClick={onStartDownload}>
-                  <Download />
+                <Button className={ACTION_BUTTON_CLASS} onClick={onStartDownload}>
+                  <Download className="size-3.5" />
                   <span>
                     {isAndroid ? i18n.updateDownloadAndInstall : i18n.updateNow}
                   </span>
@@ -246,17 +260,25 @@ export function UpdateDialog({
           )}
 
           {status === 'downloading' && (
-            <Button variant="outline" onClick={onCancelDownload}>
+            <Button
+              variant="outline"
+              className={ACTION_BUTTON_CLASS}
+              onClick={onCancelDownload}
+            >
               {i18n.updateCancelDownload}
             </Button>
           )}
 
           {status === 'ready' && (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button
+                variant="outline"
+                className={ACTION_BUTTON_CLASS}
+                onClick={() => onOpenChange(false)}
+              >
                 {i18n.updateLater}
               </Button>
-              <Button onClick={onInstall}>
+              <Button className={ACTION_BUTTON_CLASS} onClick={onInstall}>
                 <span>
                   {isAndroid
                     ? i18n.updateInstallNow
@@ -268,10 +290,14 @@ export function UpdateDialog({
 
           {status === 'permissionRequired' && (
             <>
-              <Button variant="outline" onClick={onOpenPermissionSettings}>
+              <Button
+                variant="outline"
+                className={ACTION_BUTTON_CLASS}
+                onClick={onOpenPermissionSettings}
+              >
                 {i18n.updateOpenSettings}
               </Button>
-              <Button onClick={onInstall}>
+              <Button className={ACTION_BUTTON_CLASS} onClick={onInstall}>
                 {i18n.updateRecheckAndInstall}
               </Button>
             </>
@@ -279,11 +305,15 @@ export function UpdateDialog({
 
           {status === 'error' && (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button
+                variant="outline"
+                className={ACTION_BUTTON_CLASS}
+                onClick={() => onOpenChange(false)}
+              >
                 {i18n.updateClose}
               </Button>
-              <Button onClick={onOpenReleases}>
-                <ExternalLink />
+              <Button className={ACTION_BUTTON_CLASS} onClick={onOpenReleases}>
+                <ExternalLink className="size-3.5" />
                 <span>{i18n.updateOpenReleases}</span>
               </Button>
             </>

@@ -328,7 +328,7 @@ export const TopBar = memo(function TopBar({
             <DropdownMenuContent
               align="end"
               collisionPadding={8}
-              className="min-w-[196px] max-h-[calc(100dvh-64px)] overflow-y-auto"
+              className="min-w-[196px] max-h-[calc(var(--nb-viewport-height,100dvh)-64px-var(--nb-safe-area-top)-var(--nb-safe-area-bottom))] overflow-y-auto"
             >
               <DropdownMenuItem onSelect={onImportNote}>
                 <Download />

@@ -624,11 +624,12 @@ export function EditorWorkspacePage() {
       ref={editorMainRef}
       className={cn(
         'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-sheet',
-        isMobile && 'pb-[env(safe-area-inset-bottom,0px)]',
+        isMobile && 'pb-[var(--nb-safe-area-bottom)]',
       )}
     >
       {activeTab ? (
-        <>
+        // 约束 CachedEditorSlot 的 absolute inset-0 在 content-box 内，确保移动端底部安全区生效
+        <div className="relative min-h-0 flex-1 overflow-hidden">
           {cachedTabs.map((tab) => {
             const isTabActive = tab.id === activeTabId;
             return (
@@ -653,7 +654,7 @@ export function EditorWorkspacePage() {
               <Loader2 className="size-5 animate-spin" />
             </div>
           )}
-        </>
+        </div>
       ) : (
         <section className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
           <BrandMark className="mb-1 size-11 shrink-0 drop-shadow-xs" />
@@ -691,7 +692,7 @@ export function EditorWorkspacePage() {
   return (
     <div
       className={cn(
-        'flex h-[var(--nb-viewport-height,100dvh)] w-full overflow-hidden bg-tray pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground transition-[background-color,color] duration-200',
+        'flex h-[var(--nb-viewport-height,100dvh)] w-full overflow-hidden bg-tray pt-[var(--nb-safe-area-top)] pr-[var(--nb-safe-area-right)] pl-[var(--nb-safe-area-left)] text-foreground transition-[background-color,color] duration-200',
         isMobile ? 'flex-col' : 'flex-row',
       )}
     >
