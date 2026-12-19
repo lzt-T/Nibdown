@@ -1,7 +1,7 @@
 {
   "name": "nibdown",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "An open-source, lightweight, local-first cross-platform Markdown editor built with Tauri 2.0, React, and Rust.",
   "license": "MIT",
