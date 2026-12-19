@@ -5,6 +5,7 @@ import { SidebarTree } from '@/components/SidebarTree';
 import { SourceEditor } from '@/components/SourceEditor';
 import { TopBar } from '@/components/TopBar';
 import { UnsavedDialog } from '@/components/UnsavedDialog';
+import { Button } from '@/components/ui/button';
 import { useDirtyGuard } from '@/hooks/useDirtyGuard';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useThemeSync } from '@/hooks/useThemeSync';
@@ -14,13 +15,7 @@ import { useWorkspaceActions } from '@/pages/editor-workspace/hooks/useWorkspace
 import { useDocumentStore } from '@/stores/documentStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
-import type { ThemePreference } from '@/types/preferences';
-
-const THEME_CYCLE: Record<ThemePreference, ThemePreference> = {
-  light: 'dark',
-  dark: 'system',
-  system: 'light',
-};
+import { cn } from '@/lib/utils';
 
 /** 工作区与编辑器主页面 */
 export function EditorWorkspacePage() {
@@ -71,7 +66,7 @@ export function EditorWorkspacePage() {
   const editorSessionKey = `${docSessionKey}-${actions.sourceReturnKey}`;
 
   return (
-    <div className="nb-shell">
+    <div className="flex h-[var(--nb-viewport-height,100dvh)] w-full flex-col bg-background pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground transition-[background-color,color] duration-200">
       <TopBar
         isMobile={isMobile}
         docName={activeDoc?.name ?? null}
@@ -100,13 +95,11 @@ export function EditorWorkspacePage() {
         onSave={() => {
           void actions.handleSave();
         }}
-        onCycleTheme={() => setTheme(THEME_CYCLE[theme])}
-        onToggleLocale={() =>
-          setLocale(locale === 'zh-CN' ? 'en-US' : 'zh-CN')
-        }
+        onSelectTheme={setTheme}
+        onSelectLocale={setLocale}
       />
 
-      <div className="nb-body">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {!isMobile && (
           <SidebarTree
             collapsed={!sidebarOpen}
@@ -136,9 +129,14 @@ export function EditorWorkspacePage() {
           />
         )}
 
-        <main className="nb-editor-stage">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-background pb-[env(safe-area-inset-bottom,0px)]">
           {activeDoc ? (
-            <div className="nb-editor-scroll">
+            <div
+              className={cn(
+                'min-h-0 flex-1 overflow-y-auto',
+                isMobile ? 'px-3.5 pt-3 pb-9' : 'px-6 pt-5 pb-12',
+              )}
+            >
               {editorMode === 'wysiwyg' ? (
                 <MarkdownEditorPane
                   editorKey={editorSessionKey}
@@ -160,38 +158,31 @@ export function EditorWorkspacePage() {
               )}
             </div>
           ) : (
-            <section className="nb-empty-state">
-              <h1 className="nb-empty-title">{i18n.emptyDocumentTitle}</h1>
-              <p className="nb-empty-desc">
+            <section className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+              <h1 className="m-0 text-xl font-semibold tracking-tight text-foreground">
+                {i18n.emptyDocumentTitle}
+              </h1>
+              <p className="m-0 max-w-[400px] text-sm leading-relaxed text-muted-foreground">
                 {workspaceRoot
                   ? i18n.emptyDocumentDesc
                   : i18n.emptyWorkspaceDesc}
               </p>
-              <div className="nb-empty-actions">
+              <div className="mt-2 flex flex-wrap justify-center gap-2.5">
                 {!isMobile && (
-                  <button
-                    type="button"
-                    className="nb-text-btn nb-primary-btn"
-                    onClick={actions.handlePickFolder}
-                  >
+                  <Button onClick={actions.handlePickFolder}>
                     {i18n.openFolder}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="nb-text-btn"
+                <Button
+                  variant={isMobile ? 'default' : 'outline'}
                   onClick={actions.handleCreateNoteTrigger}
                 >
                   {i18n.newNote}
-                </button>
+                </Button>
                 {!isMobile && (
-                  <button
-                    type="button"
-                    className="nb-text-btn"
-                    onClick={actions.handlePickFile}
-                  >
+                  <Button variant="ghost" onClick={actions.handlePickFile}>
                     {i18n.openFile}
-                  </button>
+                  </Button>
                 )}
               </div>
             </section>
@@ -252,15 +243,6 @@ export function EditorWorkspacePage() {
           void actions.handleConfirmDelete();
         }}
       />
-
-      {actions.notice && (
-        <div
-          className={`nb-toast ${actions.notice.isError ? 'is-error' : ''}`}
-          role="status"
-        >
-          {actions.notice.text}
-        </div>
-      )}
     </div>
   );
 }

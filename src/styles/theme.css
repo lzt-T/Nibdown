@@ -1,4 +1,9 @@
-/* Nibdown 全局主题变量与基础排版样式（纸墨极简风） */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Nibdown 全局主题变量与纸墨极简语义映射（兼容 macOS 11+ / iOS 14+ WebView） */
 :root,
 :root[data-theme='light'] {
   --nb-bg-canvas: #faf9f6;
@@ -22,6 +27,28 @@
   --nb-radius-lg: 14px;
   --nb-viewport-height: 100dvh;
   --nb-keyboard-offset: 0px;
+
+  /* shadcn/ui 纸墨语义 Token 映射（全 hex/rgba） */
+  --background: var(--nb-bg-canvas);
+  --foreground: var(--nb-text-primary);
+  --card: var(--nb-bg-elevated);
+  --card-foreground: var(--nb-text-primary);
+  --popover: var(--nb-bg-elevated);
+  --popover-foreground: var(--nb-text-primary);
+  --primary: var(--nb-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--nb-bg-surface);
+  --secondary-foreground: var(--nb-text-primary);
+  --muted: var(--nb-bg-surface);
+  --muted-foreground: var(--nb-text-secondary);
+  --accent: var(--nb-bg-hover);
+  --accent-foreground: var(--nb-text-primary);
+  --destructive: var(--nb-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--nb-border-subtle);
+  --input: var(--nb-border-strong);
+  --ring: var(--nb-accent);
+  --radius: 0.625rem;
   color-scheme: light;
 }
 
@@ -42,51 +69,102 @@
   --nb-danger-soft: rgba(226, 109, 99, 0.14);
   --nb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --nb-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+
+  /* 深色模式下深墨文字在鼠尾草绿/珊瑚红上具备更高对比度 */
+  --primary-foreground: #161614;
+  --destructive-foreground: #161614;
   color-scheme: dark;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Nibdown 纸墨扩展语义色 */
+  --color-surface: var(--nb-bg-surface);
+  --color-hover: var(--nb-bg-hover);
+  --color-active: var(--nb-bg-active);
+  --color-accent-brand: var(--nb-accent);
+  --color-accent-soft: var(--nb-accent-soft);
+  --color-danger-soft: var(--nb-danger-soft);
+  --color-text-muted: var(--nb-text-muted);
+
+  --radius-sm: var(--nb-radius-sm);
+  --radius-md: var(--nb-radius-md);
+  --radius-lg: var(--nb-radius-lg);
+
+  --shadow-paper-sm: var(--nb-shadow-sm);
+  --shadow-paper-md: var(--nb-shadow-md);
 }
 
-html,
-body,
-#root {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background-color: var(--nb-bg-canvas);
-  color: var(--nb-text-primary);
-  font-family:
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Hiragino Sans GB',
-    'Microsoft YaHei',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--nb-bg-canvas);
+    color: var(--nb-text-primary);
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      'PingFang SC',
+      'Hiragino Sans GB',
+      'Microsoft YaHei',
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
 }
 
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
+/* 覆写 Milkdown 外层容器以融入纸墨画布 */
+.nb-editor-canvas .zt-md-editor {
+  border: none;
+  background: transparent;
 }
 
-button {
-  cursor: pointer;
-}
-
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--nb-accent);
-  outline-offset: 1px;
+/* Sonner 底部通知避让移动端安全区与软键盘偏移 */
+[data-sonner-toaster][data-y-position='bottom'] {
+  bottom: calc(
+    20px + env(safe-area-inset-bottom, 0px) + var(--nb-keyboard-offset, 0px)
+  ) !important;
 }

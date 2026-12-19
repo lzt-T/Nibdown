@@ -2,12 +2,22 @@ import {
   Download,
   FilePlus2,
   FileText,
+  MoreHorizontal,
   Pencil,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from '@/i18n/useI18n';
+import { cn } from '@/lib/utils';
 import type { WorkspaceNode } from '@/types/workspace';
 
 interface MobileDrawerProps {
@@ -37,7 +47,7 @@ function flattenMarkdownNodes(nodes: WorkspaceNode[]): WorkspaceNode[] {
   return result;
 }
 
-/** 移动端滑出式笔记列表抽屉（适配安全区与系统导入/导出） */
+/** 移动端左侧滑出式笔记列表抽屉（适配安全区与单点更多菜单防误触） */
 export function MobileDrawer({
   open,
   workspaceRoot,
@@ -53,110 +63,130 @@ export function MobileDrawer({
   onExportNote,
 }: MobileDrawerProps) {
   const i18n = useI18n();
-  if (!open) return null;
-
   const flatFiles = flattenMarkdownNodes(fileTree);
 
+  /** 先关闭菜单与抽屉再打开弹窗，规避嵌套 Overlay 的 pointer-events 锁定残留 */
+  const openActionAfterClose = (action: () => void) => {
+    onClose();
+    window.setTimeout(action, 0);
+  };
+
   return (
-    <div
-      className="nb-drawer-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
       }}
     >
-      <aside className="nb-drawer-panel" role="dialog" aria-modal="true">
-        <div className="nb-sidebar-header">
-          <span className="nb-sidebar-title">{i18n.mobileNotesTitle}</span>
-          <div className="nb-topbar-group">
+      <SheetContent
+        side="left"
+        className="pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+        aria-describedby={undefined}
+      >
+        <div className="flex items-center justify-between gap-1.5 px-3 pt-2.5 pb-2">
+          <SheetTitle className="truncate">{i18n.mobileNotesTitle}</SheetTitle>
+          <div className="flex items-center gap-1">
             {workspaceRoot && (
-              <button
-                type="button"
-                className="nb-icon-btn"
-                onClick={() => onCreateNote(workspaceRoot)}
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => openActionAfterClose(() => onCreateNote(workspaceRoot))}
                 title={i18n.newNote}
                 aria-label={i18n.newNote}
               >
-                <FilePlus2 size={16} />
-              </button>
+                <FilePlus2 className="size-4" />
+              </Button>
             )}
-            <button
-              type="button"
-              className="nb-icon-btn"
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={onClose}
               aria-label={i18n.cancel}
             >
-              <X size={16} />
-            </button>
+              <X className="size-4" />
+            </Button>
           </div>
         </div>
 
-        <div className="nb-sidebar-header" style={{ paddingTop: 0 }}>
-          <button
-            type="button"
-            className="nb-text-btn"
-            style={{ flex: 1 }}
-            onClick={() => {
-              onClose();
-              onImportNote();
-            }}
+        <div className="flex items-center gap-1.5 px-3 pb-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => openActionAfterClose(onImportNote)}
           >
-            <Download size={14} />
+            <Download className="size-3.5" />
             <span>{i18n.importNote}</span>
-          </button>
-          <button
-            type="button"
-            className="nb-text-btn"
-            style={{ flex: 1 }}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
             disabled={!hasActiveDoc}
-            onClick={() => {
-              onClose();
-              onExportNote();
-            }}
+            onClick={() => openActionAfterClose(onExportNote)}
           >
-            <Upload size={14} />
+            <Upload className="size-3.5" />
             <span>{i18n.exportNote}</span>
-          </button>
+          </Button>
         </div>
 
-        <div className="nb-tree-scroll">
-          {flatFiles.map((node) => (
-            <div
-              key={node.path}
-              className={`nb-tree-row ${activeDocPath === node.path ? 'is-active' : ''}`}
-            >
-              <button
-                type="button"
-                className="nb-tree-main"
-                onClick={() => {
-                  onClose();
-                  onSelectFile(node.path);
-                }}
+        <div className="flex-1 overflow-y-auto px-2 pt-1 pb-4">
+          {flatFiles.map((node) => {
+            const isActive = activeDocPath === node.path;
+            return (
+              <div
+                key={node.path}
+                className={cn(
+                  'flex w-full items-center gap-1 rounded-sm px-2 py-1 text-[13px] transition-colors',
+                  isActive
+                    ? 'bg-accent-soft font-medium text-accent-brand'
+                    : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+                )}
               >
-                <FileText size={15} />
-                <span className="nb-tree-label">{node.name}</span>
-              </button>
-              <div className="nb-tree-actions" style={{ opacity: 1 }}>
                 <button
                   type="button"
-                  className="nb-tree-mini-btn"
-                  onClick={() => onRenameEntry(node)}
-                  aria-label={i18n.rename}
+                  className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => {
+                    onClose();
+                    onSelectFile(node.path);
+                  }}
                 >
-                  <Pencil size={13} />
+                  <FileText className="size-4 shrink-0" />
+                  <span className="truncate">{node.name}</span>
                 </button>
-                <button
-                  type="button"
-                  className="nb-tree-mini-btn"
-                  onClick={() => onDeleteEntry(node)}
-                  aria-label={i18n.delete}
-                >
-                  <Trash2 size={13} />
-                </button>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={i18n.moreActions}
+                      title={i18n.moreActions}
+                    >
+                      <MoreHorizontal className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() => openActionAfterClose(() => onRenameEntry(node))}
+                    >
+                      <Pencil />
+                      <span>{i18n.rename}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => openActionAfterClose(() => onDeleteEntry(node))}
+                    >
+                      <Trash2 />
+                      <span>{i18n.delete}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      </aside>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }

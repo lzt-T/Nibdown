@@ -18,6 +18,11 @@ export interface I18nMessages {
   themeLight: string;
   themeDark: string;
   themeSystem: string;
+  themeMenu: string;
+  languageMenu: string;
+  moreActions: string;
+  localeZhCN: string;
+  localeEnUS: string;
   toggleSidebar: string;
   workspaceTitle: string;
   mobileNotesTitle: string;
@@ -73,6 +78,11 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     themeLight: '浅色主题',
     themeDark: '深色主题',
     themeSystem: '跟随系统',
+    themeMenu: '外观主题',
+    languageMenu: '界面语言',
+    moreActions: '更多操作',
+    localeZhCN: '简体中文',
+    localeEnUS: 'English',
     toggleSidebar: '切换侧边栏',
     workspaceTitle: '工作区',
     mobileNotesTitle: '我的笔记',
@@ -126,6 +136,11 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     themeLight: 'Light Theme',
     themeDark: 'Dark Theme',
     themeSystem: 'System Theme',
+    themeMenu: 'Theme',
+    languageMenu: 'Language',
+    moreActions: 'More Actions',
+    localeZhCN: '简体中文',
+    localeEnUS: 'English',
     toggleSidebar: 'Toggle Sidebar',
     workspaceTitle: 'Workspace',
     mobileNotesTitle: 'My Notes',

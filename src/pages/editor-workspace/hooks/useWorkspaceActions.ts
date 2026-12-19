@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import type { FileActionModalState } from '@/components/FileActionDialog';
 import { useI18n } from '@/i18n/useI18n';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
@@ -44,24 +45,18 @@ export function useWorkspaceActions(runWithGuard: (action: () => Promise<void> |
   );
 
   const [sourceReturnKey, setSourceReturnKey] = useState(0);
-  const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(
-    null,
-  );
   const [fileModal, setFileModal] = useState<FileActionModalState>(null);
   const [fileModalError, setFileModalError] = useState<string | null>(null);
   const [fileModalBusy, setFileModalBusy] = useState(false);
 
   const sourceEntrySnapshotRef = useRef<string>('');
-  const noticeTimerRef = useRef<number | null>(null);
 
   const showNotice = useCallback((text: string, isError = false) => {
-    setNotice({ text, isError });
-    if (noticeTimerRef.current) {
-      window.clearTimeout(noticeTimerRef.current);
+    if (isError) {
+      toast.error(text);
+    } else {
+      toast(text);
     }
-    noticeTimerRef.current = window.setTimeout(() => {
-      setNotice(null);
-    }, 3200);
   }, []);
 
   const translateStorageError = useCallback(
@@ -174,7 +169,6 @@ export function useWorkspaceActions(runWithGuard: (action: () => Promise<void> |
     void bootstrap();
     return () => {
       active = false;
-      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     };
   }, [
     openDocument,
@@ -406,7 +400,6 @@ export function useWorkspaceActions(runWithGuard: (action: () => Promise<void> |
 
   return {
     sourceReturnKey,
-    notice,
     fileModal,
     fileModalError,
     fileModalBusy,

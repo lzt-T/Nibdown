@@ -103,7 +103,7 @@ export function MarkdownEditorPane({
   );
 
   return (
-    <div className="nb-editor-column">
+    <div className="nb-editor-canvas mx-auto min-h-full max-w-[820px]">
       <MilkdownEditor
         key={editorKey}
         defaultValue={initialPreview}
