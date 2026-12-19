@@ -13,3 +13,9 @@ export interface RecentItem {
   name: string;
   openedAt: number;
 }
+
+/** 更新检查偏好字段（持久化在本地偏好中） */
+export interface UpdatePreferences {
+  autoCheckUpdate: boolean;
+  skippedUpdateVersion: string | null;
+}

@@ -38,7 +38,7 @@ The system SHALL adapt its workspace navigation, toolbar layout, and viewport sp
 
 #### Scenario: Desktop layout provides collapsible workspace sidebar
 - **WHEN** the viewport runs in desktop layout mode
-- **THEN** the system presents an outer tray surface holding a collapsible workspace sidebar on the left (using only implemented workspace controls and never displaying placeholder global search inputs) and a softly rounded lifted editor sheet on the right with integrated top bar controls and a pill-shaped mode switcher
+- **THEN** the system presents an outer tray surface holding a collapsible workspace sidebar on the left—including a pill-shaped `Files | Outline` segmented switch while using only implemented workspace controls and never displaying placeholder global search inputs—and a softly rounded lifted editor sheet on the right with integrated top bar controls and a pill-shaped mode switcher
 
 #### Scenario: Desktop top bar displays shortcut tooltips
 - **WHEN** a desktop user hovers over or focuses a top action bar icon button with a bound shortcut or action label
@@ -46,7 +46,7 @@ The system SHALL adapt its workspace navigation, toolbar layout, and viewport sp
 
 #### Scenario: Mobile layout uses drawer navigation and safe-area insets
 - **WHEN** the viewport runs in mobile layout mode
-- **THEN** the system removes outer tray margins and sheet corner rounding so the editor expands edge-to-edge, hides the persistent sidebar into a toggleable slide-in drawer, and applies system safe-area insets so controls remain unobstructed by notches or navigation bars
+- **THEN** the system removes outer tray margins and sheet corner rounding so the editor expands edge-to-edge, hides the persistent sidebar into a toggleable slide-in drawer with a pill-shaped `Files | Outline` segmented switch (auto-closing the drawer after selecting an outline heading), and applies system safe-area insets so controls remain unobstructed by notches or navigation bars
 
 #### Scenario: Mobile top bar groups secondary actions into an overflow menu
 - **WHEN** the viewport runs in mobile layout mode

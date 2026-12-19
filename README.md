@@ -105,6 +105,21 @@ pnpm tauri android build --debug --apk
 
 > 本地开发未设置上述环境变量时，`src-tauri/gen/android/app/build.gradle.kts` 会自动跳过 Release 签名配置，不影响本地 debug 构建。
 
+### 首次配置桌面端自动更新签名 Secrets
+
+在 GitHub 仓库的 **Settings -> Secrets and variables -> Actions** 中配置桌面端更新验签所需的 Ed25519 密钥（缺失 `TAURI_SIGNING_PRIVATE_KEY` 时发布工作流会在准备阶段快速失败）：
+
+1. 本地生成 Tauri updater 签名密钥对（**请务必离线安全备份私钥与密码，切勿提交私钥到 Git 仓库；私钥丢失后已安装旧客户端将无法通过应用内更新验签**）：
+   ```bash
+   pnpm exec tauri signer generate -w ~/.tauri/nibdown.key
+   ```
+2. 将生成的**公钥**内容填入 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey` 字段并提交到仓库。
+3. 添加 GitHub Secrets：
+   - `TAURI_SIGNING_PRIVATE_KEY`：私钥文件（`nibdown.key`）完整内容
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`：生成私钥时设置的密码（若未设密码可留空）
+
+> 本地构建默认不加载 `src-tauri/tauri.updater.conf.json`，因此无需配置私钥即可正常执行桌面端本地构建；仅 CI 发版时注入该覆盖配置开启 `bundle.createUpdaterArtifacts: true`，由收尾任务统一生成并上传 `latest.json` 与 `android-latest.json`。
+
 ### 标准发版步骤
 
 ```bash
@@ -121,12 +136,13 @@ git tag v0.2.0
 git push origin main --tags
 ```
 
-工作流完成后，前往 GitHub Releases 页面核对 Draft Release 的自动生成更新日志与四端安装包是否齐全，确认无误后手动点击 **Publish release**。
+工作流完成后，前往 GitHub Releases 页面核对 Draft Release 的自动生成更新日志、四端安装包、`.sig` 签名、`latest.json` 与 `android-latest.json` 是否齐全，确认无误后手动点击 **Publish release**。
 
 ### 安装包注意事项
 
-- **Windows / macOS 免签安装包**：当前桌面端暂未接入代码签名与公证证书。Windows 首次运行可能提示 SmartScreen 警告；macOS 若提示“已损坏”或无法打开，可右键选择“打开”或在终端执行 `xattr -cr /Applications/Nibdown.app`。
-- **Android 预发布版本 `versionCode`**：Tauri 2 基于 `major.minor.patch` 推导 `versionCode`，因此同主/次/修订号的预发布 APK（如 `v0.2.0-beta.1`）与正式版（`v0.2.0`）可能产生相同 `versionCode` 而无法直接覆盖安装，建议测试后先卸载再安装正式版。
+- **Windows / macOS 免签安装包**：当前桌面端暂未接入代码签名与公证证书。Windows 首次运行可能提示 SmartScreen 警告；macOS 若提示“已损坏”或无法打开，可右键选择“打开”或在终端执行 `xattr -cr /Applications/Nibdown.app`。macOS 在应用内原地替换更新后，在未配置 Apple 公证签名时部分系统版本可能仍会重新提示 Gatekeeper 放行。
+- **Linux 自动更新边界**：应用内自动更新仅适用于 `.AppImage` 运行方式；通过 `.deb` 或 `.rpm` 安装时，检测到新版本会引导前往 GitHub Releases 手动下载更新包。
+- **Android 应用内更新与预发布 `versionCode`**：正式版通过应用内下载 APK 并经 SHA-256 校验后调起系统安装器（Android 8+ 首次安装需授权“安装未知应用”权限）。Tauri 2 基于 `major.minor.patch` 推导 `versionCode`，因此同主/次/修订号的预发布 APK（如 `v0.2.0-beta.1`）与正式版（`v0.2.0`）可能产生相同 `versionCode` 而无法直接覆盖安装，建议测试后先卸载再安装正式版。
 
 ## 开源协议
 

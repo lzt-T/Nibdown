@@ -1,4 +1,10 @@
-import { useEffect, useRef } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from 'react';
 import {
   defaultKeymap,
   history,
@@ -25,29 +31,111 @@ import {
   createSourceTheme,
 } from '@/components/SourceEditor/theme';
 import { useI18n } from '@/i18n/useI18n';
+import type {
+  EditorNavigationHandle,
+  OutlineHeading,
+} from '@/services/markdown/outline';
 import type { ResolvedTheme } from '@/types/preferences';
+
+const SOURCE_SCROLL_MARGIN_PX = 24;
+const SOURCE_SCROLL_LOCK_MS = 250;
 
 interface SourceEditorProps {
   value: string;
   readOnly: boolean;
   theme: ResolvedTheme;
   isMobile: boolean;
+  headings: OutlineHeading[];
   onChange: (nextValue: string) => void;
+  onActiveHeadingChange?: (index: number | null) => void;
 }
 
 /** 基于 CodeMirror 6 的无框单滚动条 Markdown 源码编辑器 */
-export function SourceEditor({
-  value,
-  readOnly,
-  theme,
-  isMobile,
-  onChange,
-}: SourceEditorProps) {
+export const SourceEditor = forwardRef<
+  EditorNavigationHandle,
+  SourceEditorProps
+>(function SourceEditor(
+  {
+    value,
+    readOnly,
+    theme,
+    isMobile,
+    headings,
+    onChange,
+    onActiveHeadingChange,
+  },
+  ref,
+) {
   const i18n = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const headingsRef = useRef(headings);
+  headingsRef.current = headings;
+  const onActiveHeadingChangeRef = useRef(onActiveHeadingChange);
+  onActiveHeadingChangeRef.current = onActiveHeadingChange;
+  const scrollLockUntilRef = useRef(0);
+  const lastActiveIndexRef = useRef<number | null>(null);
+
+  const notifyActiveHeading = useCallback((nextIndex: number | null) => {
+    if (lastActiveIndexRef.current === nextIndex) return;
+    lastActiveIndexRef.current = nextIndex;
+    onActiveHeadingChangeRef.current?.(nextIndex);
+  }, []);
+
+  const syncActiveHeading = useCallback(
+    (view: EditorView) => {
+      if (performance.now() < scrollLockUntilRef.current) return;
+      const currentHeadings = headingsRef.current;
+      if (currentHeadings.length === 0) {
+        notifyActiveHeading(null);
+        return;
+      }
+      const queryTop = Math.max(
+        0,
+        view.scrollDOM.scrollTop + SOURCE_SCROLL_MARGIN_PX,
+      );
+      const block = view.lineBlockAtHeight(queryTop);
+      const topLine = view.state.doc.lineAt(block.from).number;
+      let activeIdx = currentHeadings[0].index;
+      for (const heading of currentHeadings) {
+        if (heading.line <= topLine) {
+          activeIdx = heading.index;
+        } else {
+          break;
+        }
+      }
+      notifyActiveHeading(activeIdx);
+    },
+    [notifyActiveHeading],
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToHeading(heading: OutlineHeading) {
+        const view = viewRef.current;
+        if (!view) return;
+        const clampedLine = Math.min(
+          Math.max(1, heading.line),
+          view.state.doc.lines,
+        );
+        const lineInfo = view.state.doc.line(clampedLine);
+        scrollLockUntilRef.current = performance.now() + SOURCE_SCROLL_LOCK_MS;
+        notifyActiveHeading(heading.index);
+        view.dispatch({
+          selection: { anchor: lineInfo.from },
+          effects: EditorView.scrollIntoView(lineInfo.from, {
+            y: 'start',
+            yMargin: SOURCE_SCROLL_MARGIN_PX,
+          }),
+        });
+        view.focus();
+      },
+    }),
+    [notifyActiveHeading],
+  );
 
   const initialValueRef = useRef(value);
   const initialThemeRef = useRef(theme);
@@ -106,11 +194,48 @@ export function SourceEditor({
     const view = new EditorView({ state, parent });
     viewRef.current = view;
 
+    const scrollDom = view.scrollDOM;
+    let rafId: number | null = null;
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        syncActiveHeading(view);
+      });
+    };
+    const releaseScrollLock = () => {
+      scrollLockUntilRef.current = 0;
+    };
+
+    scrollDom.addEventListener('scroll', scheduleSync, { passive: true });
+    scrollDom.addEventListener('wheel', releaseScrollLock, { passive: true });
+    scrollDom.addEventListener('touchstart', releaseScrollLock, {
+      passive: true,
+    });
+    scheduleSync();
+
     return () => {
+      scrollDom.removeEventListener('scroll', scheduleSync);
+      scrollDom.removeEventListener('wheel', releaseScrollLock);
+      scrollDom.removeEventListener('touchstart', releaseScrollLock);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
       view.destroy();
       viewRef.current = null;
     };
-  }, []);
+  }, [syncActiveHeading]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const rafId = window.requestAnimationFrame(() => {
+      syncActiveHeading(view);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [headings, syncActiveHeading]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -160,4 +285,4 @@ export function SourceEditor({
   }, [value]);
 
   return <div ref={containerRef} className="h-full w-full overflow-hidden" />;
-}
+});

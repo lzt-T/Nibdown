@@ -29,6 +29,15 @@ export interface I18nMessages {
   localeZhCN: string;
   localeEnUS: string;
   toggleSidebar: string;
+  sidebarTabFiles: string;
+  sidebarTabOutline: string;
+  outlineEmptyTitle: string;
+  outlineEmptyDesc: string;
+  outlineAriaLabel: string;
+  outlineExpandAll: string;
+  outlineCollapseAll: string;
+  outlineExpandSection: string;
+  outlineCollapseSection: string;
   workspaceTitle: string;
   mobileNotesTitle: string;
   emptyWorkspaceTitle: string;
@@ -63,6 +72,41 @@ export interface I18nMessages {
   exportedNotice: string;
   importedNotice: string;
   untitledName: string;
+  checkForUpdates: string;
+  autoCheckUpdate: string;
+  currentVersionLabel: string;
+  updateAvailableToast: string;
+  viewUpdate: string;
+  updateDialogTitle: string;
+  updateChecking: string;
+  updateUpToDateTitle: string;
+  updateUpToDateDesc: string;
+  updateAvailableDesc: string;
+  updateReleaseNotes: string;
+  updateNoNotes: string;
+  updateNow: string;
+  updateDownloadAndInstall: string;
+  updateDownloading: string;
+  updateCancelDownload: string;
+  updateReadyTitle: string;
+  updateReadyDesktopDesc: string;
+  updateReadyAndroidDesc: string;
+  updateRestartAndInstall: string;
+  updateInstallNow: string;
+  updateLater: string;
+  updateSkipVersion: string;
+  updatePermissionTitle: string;
+  updatePermissionDesc: string;
+  updateOpenSettings: string;
+  updateRecheckAndInstall: string;
+  updateManualOnlyDesc: string;
+  updateOpenReleases: string;
+  updateErrorTitle: string;
+  updateErrorNetwork: string;
+  updateErrorChecksum: string;
+  updateErrorNotConfigured: string;
+  updateErrorNotSupported: string;
+  updateClose: string;
 }
 
 export const MESSAGES: Record<AppLocale, I18nMessages> = {
@@ -94,6 +138,15 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     localeZhCN: '简体中文',
     localeEnUS: 'English',
     toggleSidebar: '切换侧边栏',
+    sidebarTabFiles: '文件',
+    sidebarTabOutline: '大纲',
+    outlineEmptyTitle: '暂无标题',
+    outlineEmptyDesc: '使用 # 添加标题后，这里会自动生成目录。',
+    outlineAriaLabel: '文档大纲',
+    outlineExpandAll: '全部展开',
+    outlineCollapseAll: '全部收起',
+    outlineExpandSection: '展开子标题',
+    outlineCollapseSection: '收起子标题',
     workspaceTitle: '工作区',
     mobileNotesTitle: '我的笔记',
     emptyWorkspaceTitle: '开始写作',
@@ -128,6 +181,41 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     exportedNotice: '已成功导出笔记',
     importedNotice: '已导入到本地笔记空间',
     untitledName: '未命名笔记.md',
+    checkForUpdates: '检查更新',
+    autoCheckUpdate: '启动时自动检查更新',
+    currentVersionLabel: '当前版本',
+    updateAvailableToast: '发现新版本 v{version}',
+    viewUpdate: '查看更新',
+    updateDialogTitle: '软件更新',
+    updateChecking: '正在检查更新…',
+    updateUpToDateTitle: '已是最新版本',
+    updateUpToDateDesc: '当前 Nibdown v{version} 已是最新正式版本。',
+    updateAvailableDesc: '发现新版本 v{next}（当前 v{current}）。',
+    updateReleaseNotes: '更新内容',
+    updateNoNotes: '暂无更新说明。',
+    updateNow: '立即更新',
+    updateDownloadAndInstall: '下载并安装',
+    updateDownloading: '正在下载更新…',
+    updateCancelDownload: '取消下载',
+    updateReadyTitle: '更新已准备就绪',
+    updateReadyDesktopDesc: '更新包已通过安全校验。重启 Nibdown 即可完成安装（重启前会检查未保存的文档）。',
+    updateReadyAndroidDesc: '安装包已完成完整性校验，确认后将调起系统安装器完成升级。',
+    updateRestartAndInstall: '重启并安装',
+    updateInstallNow: '立即安装',
+    updateLater: '稍后提醒',
+    updateSkipVersion: '跳过此版本',
+    updatePermissionTitle: '需要安装权限',
+    updatePermissionDesc: 'Android 8 及以上系统需要允许 Nibdown“安装未知应用”才能启动升级。授权后返回即可直接继续安装，无需重新下载。',
+    updateOpenSettings: '前往系统设置',
+    updateRecheckAndInstall: '已授权，继续安装',
+    updateManualOnlyDesc: '当前安装包不支持应用内自动替换，请前往 GitHub Releases 手动下载最新版本。',
+    updateOpenReleases: '前往 GitHub 下载',
+    updateErrorTitle: '更新未完成',
+    updateErrorNetwork: '检查或下载更新失败，请检查网络连接后重试，或前往发布页手动下载。',
+    updateErrorChecksum: '安装包完整性校验未通过，已自动删除异常文件。请重试或前往发布页手动下载。',
+    updateErrorNotConfigured: '当前构建尚未配置更新验签公钥，暂不支持应用内自动更新。',
+    updateErrorNotSupported: '当前运行环境不支持应用内自动更新，请前往 GitHub Releases 手动下载。',
+    updateClose: '关闭',
   },
   'en-US': {
     appName: 'Nibdown',
@@ -157,6 +245,15 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     localeZhCN: '简体中文',
     localeEnUS: 'English',
     toggleSidebar: 'Toggle Sidebar',
+    sidebarTabFiles: 'Files',
+    sidebarTabOutline: 'Outline',
+    outlineEmptyTitle: 'No Headings',
+    outlineEmptyDesc: 'Add headings with # to build an outline automatically.',
+    outlineAriaLabel: 'Document outline',
+    outlineExpandAll: 'Expand All',
+    outlineCollapseAll: 'Collapse All',
+    outlineExpandSection: 'Expand section',
+    outlineCollapseSection: 'Collapse section',
     workspaceTitle: 'Workspace',
     mobileNotesTitle: 'My Notes',
     emptyWorkspaceTitle: 'Start Writing',
@@ -191,5 +288,40 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     exportedNotice: 'Note exported successfully',
     importedNotice: 'Imported into local notes',
     untitledName: 'Untitled.md',
+    checkForUpdates: 'Check for Updates',
+    autoCheckUpdate: 'Automatically check on startup',
+    currentVersionLabel: 'Current version',
+    updateAvailableToast: 'New version v{version} available',
+    viewUpdate: 'View Update',
+    updateDialogTitle: 'Software Update',
+    updateChecking: 'Checking for updates…',
+    updateUpToDateTitle: "You're up to date",
+    updateUpToDateDesc: 'Nibdown v{version} is currently the latest stable release.',
+    updateAvailableDesc: 'A new version v{next} is available (current: v{current}).',
+    updateReleaseNotes: 'Release Notes',
+    updateNoNotes: 'No release notes provided.',
+    updateNow: 'Update Now',
+    updateDownloadAndInstall: 'Download & Install',
+    updateDownloading: 'Downloading update…',
+    updateCancelDownload: 'Cancel Download',
+    updateReadyTitle: 'Update Ready',
+    updateReadyDesktopDesc: 'The update package has been verified. Restart Nibdown to finish installing (unsaved notes will be guarded).',
+    updateReadyAndroidDesc: 'The APK passed integrity verification. Continue to open the system installer.',
+    updateRestartAndInstall: 'Restart & Install',
+    updateInstallNow: 'Install Now',
+    updateLater: 'Later',
+    updateSkipVersion: 'Skip This Version',
+    updatePermissionTitle: 'Install Permission Required',
+    updatePermissionDesc: 'Android 8+ requires allowing Nibdown to install unknown apps. Return here after enabling it to continue without re-downloading.',
+    updateOpenSettings: 'Open Settings',
+    updateRecheckAndInstall: 'I Allowed It, Install',
+    updateManualOnlyDesc: 'This package format cannot update in place. Please download the latest release from GitHub Releases.',
+    updateOpenReleases: 'Download on GitHub',
+    updateErrorTitle: 'Update Failed',
+    updateErrorNetwork: 'Could not check or download the update. Please check your connection or download manually from GitHub Releases.',
+    updateErrorChecksum: 'Update package integrity check failed and the file was removed. Please try again or download manually.',
+    updateErrorNotConfigured: 'This build does not have an updater public key configured yet.',
+    updateErrorNotSupported: 'In-app updates are not supported in this environment. Please download manually from GitHub Releases.',
+    updateClose: 'Close',
   },
 };

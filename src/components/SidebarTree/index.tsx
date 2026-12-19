@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BrandMark } from '@/components/BrandMark';
+import { DocumentOutline } from '@/components/DocumentOutline';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -33,16 +34,24 @@ import {
 } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
+import type { OutlineHeading } from '@/services/markdown/outline';
 import type { RecentItem } from '@/types/preferences';
-import type { WorkspaceNode } from '@/types/workspace';
+import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
 
 interface SidebarTreeProps {
   collapsed: boolean;
+  activeTab: SidebarTab;
+  hasActiveDoc: boolean;
+  docSessionKey: number;
+  headings: OutlineHeading[];
+  activeHeadingIndex: number | null;
   workspaceRoot: string | null;
   fileTree: WorkspaceNode[];
   activeDocPath: string | null;
   recentWorkspaces: RecentItem[];
   recentFiles: RecentItem[];
+  onSelectTab: (tab: SidebarTab) => void;
+  onSelectHeading: (heading: OutlineHeading) => void;
   onSelectFile: (path: string) => void;
   onSelectRecentWorkspace: (path: string) => void;
   onCreateFile: (parentDir: string) => void;
@@ -223,11 +232,18 @@ function TreeNodeRow({
 /** 桌面端可折叠工作区托盘侧边栏（柔和天蓝选中胶囊，无虚设搜索框） */
 export function SidebarTree({
   collapsed,
+  activeTab,
+  hasActiveDoc,
+  docSessionKey,
+  headings,
+  activeHeadingIndex,
   workspaceRoot,
   fileTree,
   activeDocPath,
   recentWorkspaces,
   recentFiles,
+  onSelectTab,
+  onSelectHeading,
   onSelectFile,
   onSelectRecentWorkspace,
   onCreateFile,
@@ -253,107 +269,157 @@ export function SidebarTree({
         </span>
       </div>
 
-      <div className="mx-2.5 flex items-center justify-between gap-1.5 border-b border-border/70 px-1.5 pt-1 pb-2">
-        <span
-          className="truncate text-xs font-medium text-text-muted"
-          title={workspaceRoot || undefined}
+      <div className="mx-2.5 mb-2">
+        <div
+          className="grid grid-cols-2 items-center rounded-full border border-border bg-segmented-track p-0.5"
+          role="tablist"
         >
-          {rootName}
-        </span>
-        {workspaceRoot && (
-          <div className="flex items-center gap-0.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => onCreateFile(workspaceRoot)}
-                  aria-label={i18n.newNote}
-                >
-                  <FilePlus2 className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{i18n.newNote}</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => onCreateFolder(workspaceRoot)}
-                  aria-label={i18n.newFolder}
-                >
-                  <FolderPlus className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{i18n.newFolder}</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'files'}
+            className={cn(
+              'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+              activeTab === 'files'
+                ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
+                : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
+            )}
+            onClick={() => onSelectTab('files')}
+          >
+            {i18n.sidebarTabFiles}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'outline'}
+            disabled={!hasActiveDoc}
+            className={cn(
+              'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-45',
+              activeTab === 'outline'
+                ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
+                : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground',
+            )}
+            onClick={() => onSelectTab('outline')}
+          >
+            {i18n.sidebarTabOutline}
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2.5 pt-2 pb-4">
-        {workspaceRoot ? (
-          <div className="flex flex-col gap-0.5">
-            {fileTree.map((node) => (
-              <TreeNodeRow
-                key={node.path}
-                node={node}
-                depth={0}
-                activeDocPath={activeDocPath}
-                onSelectFile={onSelectFile}
-                onCreateFile={onCreateFile}
-                onCreateFolder={onCreateFolder}
-                onRenameEntry={onRenameEntry}
-                onDeleteEntry={onDeleteEntry}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-1 flex flex-col gap-0.5 px-0.5">
-            {recentWorkspaces.length > 0 && (
-              <>
-                <div className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
-                  {i18n.recentWorkspaces}
-                </div>
-                {recentWorkspaces.map((item) => (
-                  <button
-                    key={item.path}
-                    type="button"
-                    className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                    onClick={() => onSelectRecentWorkspace(item.path)}
-                    title={item.path}
-                  >
-                    <Folder className="size-3.5 shrink-0" />
-                    <span className="truncate">{item.name}</span>
-                  </button>
-                ))}
-              </>
-            )}
+      {activeTab === 'outline' ? (
+        <div className="flex-1 overflow-y-auto px-2.5 pt-1 pb-4">
+          <DocumentOutline
+            key={docSessionKey}
+            headings={headings}
+            activeIndex={activeHeadingIndex}
+            onSelectHeading={onSelectHeading}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="mx-2.5 flex items-center justify-between gap-1.5 border-b border-border/70 px-1.5 pt-1 pb-2">
+            <span
+              className="truncate text-xs font-medium text-text-muted"
+              title={workspaceRoot || undefined}
+            >
+              {rootName}
+            </span>
+            {workspaceRoot && (
+              <div className="flex items-center gap-0.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => onCreateFile(workspaceRoot)}
+                      aria-label={i18n.newNote}
+                    >
+                      <FilePlus2 className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{i18n.newNote}</TooltipContent>
+                </Tooltip>
 
-            {recentFiles.length > 0 && (
-              <>
-                <div className="mt-2 px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
-                  {i18n.recentFiles}
-                </div>
-                {recentFiles.map((item) => (
-                  <button
-                    key={item.path}
-                    type="button"
-                    className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                    onClick={() => onSelectFile(item.path)}
-                    title={item.path}
-                  >
-                    <FileText className="size-3.5 shrink-0" />
-                    <span className="truncate">{item.name}</span>
-                  </button>
-                ))}
-              </>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => onCreateFolder(workspaceRoot)}
+                      aria-label={i18n.newFolder}
+                    >
+                      <FolderPlus className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{i18n.newFolder}</TooltipContent>
+                </Tooltip>
+              </div>
             )}
           </div>
-        )}
-      </div>
+
+          <div className="flex-1 overflow-y-auto px-2.5 pt-2 pb-4">
+            {workspaceRoot ? (
+              <div className="flex flex-col gap-0.5">
+                {fileTree.map((node) => (
+                  <TreeNodeRow
+                    key={node.path}
+                    node={node}
+                    depth={0}
+                    activeDocPath={activeDocPath}
+                    onSelectFile={onSelectFile}
+                    onCreateFile={onCreateFile}
+                    onCreateFolder={onCreateFolder}
+                    onRenameEntry={onRenameEntry}
+                    onDeleteEntry={onDeleteEntry}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="mt-1 flex flex-col gap-0.5 px-0.5">
+                {recentWorkspaces.length > 0 && (
+                  <>
+                    <div className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
+                      {i18n.recentWorkspaces}
+                    </div>
+                    {recentWorkspaces.map((item) => (
+                      <button
+                        key={item.path}
+                        type="button"
+                        className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+                        onClick={() => onSelectRecentWorkspace(item.path)}
+                        title={item.path}
+                      >
+                        <Folder className="size-3.5 shrink-0" />
+                        <span className="truncate">{item.name}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {recentFiles.length > 0 && (
+                  <>
+                    <div className="mt-2 px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
+                      {i18n.recentFiles}
+                    </div>
+                    {recentFiles.map((item) => (
+                      <button
+                        key={item.path}
+                        type="button"
+                        className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+                        onClick={() => onSelectFile(item.path)}
+                        title={item.path}
+                      >
+                        <FileText className="size-3.5 shrink-0" />
+                        <span className="truncate">{item.name}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </aside>
   );
 }

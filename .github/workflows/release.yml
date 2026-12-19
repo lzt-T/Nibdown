@@ -74,22 +74,24 @@ jobs:
           TAG: ${{ steps.resolve.outputs.tag }}
         run: node scripts/version-sync.mjs --check "$TAG"
 
-      - name: Validate Android signing secrets
+      - name: Validate release signing secrets
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           MISSING=()
           [ -z "$ANDROID_KEYSTORE_BASE64" ] && MISSING+=("ANDROID_KEYSTORE_BASE64")
           [ -z "$ANDROID_KEYSTORE_PASSWORD" ] && MISSING+=("ANDROID_KEYSTORE_PASSWORD")
           [ -z "$ANDROID_KEY_ALIAS" ] && MISSING+=("ANDROID_KEY_ALIAS")
           [ -z "$ANDROID_KEY_PASSWORD" ] && MISSING+=("ANDROID_KEY_PASSWORD")
+          [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] && MISSING+=("TAURI_SIGNING_PRIVATE_KEY")
 
           if [ "${#MISSING[@]}" -gt 0 ]; then
-            echo "::error::缺少必需的 Android 签名 GitHub Secrets: ${MISSING[*]}"
+            echo "::error::缺少必需的发布签名 GitHub Secrets: ${MISSING[*]}"
             exit 1
           fi
 
@@ -174,10 +176,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPIMAGE_EXTRACT_AND_RUN: '1'
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json
           uploadPlainBinary: false
+          includeUpdaterJson: false
 
   build-android:
     name: Build Android (Signed Universal APK)
@@ -260,7 +265,81 @@ jobs:
           cp "$APK_PATH" "$OUT_APK"
           gh release upload "$TAG" "$OUT_APK" --clobber
 
+          APK_NAME="$(basename "$OUT_APK")"
+          APK_SHA256="$(sha256sum "$OUT_APK" | awk '{print tolower($1)}')"
+          APK_SIZE="$(stat -c%s "$OUT_APK")"
+          VERSION_CODE="$(grep -E '^tauri\.android\.versionCode=' src-tauri/gen/android/app/tauri.properties | cut -d= -f2 | tr -d '[:space:]')"
+          if [ -z "$VERSION_CODE" ]; then
+            echo "::error::未能在 src-tauri/gen/android/app/tauri.properties 中读取 tauri.android.versionCode"
+            exit 1
+          fi
+
+          jq -n \
+            --arg version "$VERSION" \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg sha256 "$APK_SHA256" \
+            --argjson size "$APK_SIZE" \
+            --arg apkName "$APK_NAME" \
+            '{version: $version, versionCode: $versionCode, sha256: $sha256, size: $size, apkName: $apkName}' \
+            > "${RUNNER_TEMP}/android-meta.json"
+
+      - name: Upload Android updater metadata artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-updater-meta
+          path: ${{ runner.temp }}/android-meta.json
+          overwrite: true
+
       - name: Cleanup temporary keystore
         if: always()
         shell: bash
         run: rm -f "${{ runner.temp }}/nibdown-release.keystore"
+
+  finalize-updater-manifests:
+    name: Finalize Updater Manifests
+    needs: [prepare, build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download Android updater metadata artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: android-updater-meta
+          path: ${{ runner.temp }}/android-meta
+
+      - name: Generate and upload latest.json and android-latest.json
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          RELEASE_JSON="${RUNNER_TEMP}/release.json"
+          SIGS_DIR="${RUNNER_TEMP}/sigs"
+          OUT_DIR="${RUNNER_TEMP}/manifests"
+          mkdir -p "$SIGS_DIR" "$OUT_DIR"
+
+          gh release view "$TAG" --json assets,body > "$RELEASE_JSON"
+          gh release download "$TAG" -p '*.sig' --dir "$SIGS_DIR" --clobber
+
+          PUB_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          node scripts/generate-updater-manifests.mjs \
+            --version "$VERSION" \
+            --pub-date "$PUB_DATE" \
+            --assets-json "$RELEASE_JSON" \
+            --sigs-dir "$SIGS_DIR" \
+            --android-meta "${RUNNER_TEMP}/android-meta/android-meta.json" \
+            --out-dir "$OUT_DIR"
+
+          gh release upload "$TAG" \
+            "${OUT_DIR}/latest.json" \
+            "${OUT_DIR}/android-latest.json" \
+            --clobber

@@ -8,6 +8,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { DocumentOutline } from '@/components/DocumentOutline';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -18,15 +19,22 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
-import type { WorkspaceNode } from '@/types/workspace';
+import type { OutlineHeading } from '@/services/markdown/outline';
+import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
 
 interface MobileDrawerProps {
   open: boolean;
+  activeTab: SidebarTab;
+  docSessionKey: number;
+  headings: OutlineHeading[];
+  activeHeadingIndex: number | null;
   workspaceRoot: string | null;
   fileTree: WorkspaceNode[];
   activeDocPath: string | null;
   hasActiveDoc: boolean;
   onClose: () => void;
+  onSelectTab: (tab: SidebarTab) => void;
+  onSelectHeading: (heading: OutlineHeading) => void;
   onSelectFile: (path: string) => void;
   onCreateNote: (parentDir: string) => void;
   onRenameEntry: (node: WorkspaceNode) => void;
@@ -50,11 +58,17 @@ function flattenMarkdownNodes(nodes: WorkspaceNode[]): WorkspaceNode[] {
 /** 移动端左侧滑出式笔记列表抽屉（适配安全区与单点更多菜单防误触） */
 export function MobileDrawer({
   open,
+  activeTab,
+  docSessionKey,
+  headings,
+  activeHeadingIndex,
   workspaceRoot,
   fileTree,
   activeDocPath,
   hasActiveDoc,
   onClose,
+  onSelectTab,
+  onSelectHeading,
   onSelectFile,
   onCreateNote,
   onRenameEntry,
@@ -84,9 +98,11 @@ export function MobileDrawer({
         aria-describedby={undefined}
       >
         <div className="flex items-center justify-between gap-1.5 px-3 pt-2.5 pb-2">
-          <SheetTitle className="truncate">{i18n.mobileNotesTitle}</SheetTitle>
+          <SheetTitle className="truncate">
+            {activeTab === 'outline' ? i18n.sidebarTabOutline : i18n.mobileNotesTitle}
+          </SheetTitle>
           <div className="flex items-center gap-1">
-            {workspaceRoot && (
+            {activeTab === 'files' && workspaceRoot && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -108,84 +124,136 @@ export function MobileDrawer({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 px-3 pb-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            onClick={() => openActionAfterClose(onImportNote)}
+        <div className="px-3 pb-2">
+          <div
+            className="grid grid-cols-2 items-center rounded-full border border-border bg-segmented-track p-0.5"
+            role="tablist"
           >
-            <Download className="size-3.5" />
-            <span>{i18n.importNote}</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            disabled={!hasActiveDoc}
-            onClick={() => openActionAfterClose(onExportNote)}
-          >
-            <Upload className="size-3.5" />
-            <span>{i18n.exportNote}</span>
-          </Button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'files'}
+              className={cn(
+                'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+                activeTab === 'files'
+                  ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
+                  : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
+              )}
+              onClick={() => onSelectTab('files')}
+            >
+              {i18n.sidebarTabFiles}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'outline'}
+              disabled={!hasActiveDoc}
+              className={cn(
+                'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-45',
+                activeTab === 'outline'
+                  ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
+                  : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground',
+              )}
+              onClick={() => onSelectTab('outline')}
+            >
+              {i18n.sidebarTabOutline}
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-4">
-          {flatFiles.map((node) => {
-            const isActive = activeDocPath === node.path;
-            return (
-              <div
-                key={node.path}
-                className={cn(
-                  'flex w-full items-center gap-1 rounded-sm px-2.5 py-1 text-[13px] transition-colors',
-                  isActive
-                    ? 'bg-accent-soft font-medium text-accent-brand'
-                    : 'text-muted-foreground hover:bg-hover hover:text-foreground',
-                )}
+        {activeTab === 'outline' ? (
+          <div className="flex flex-1 flex-col overflow-y-auto px-2.5 pt-1 pb-4">
+            <DocumentOutline
+              key={docSessionKey}
+              headings={headings}
+              activeIndex={activeHeadingIndex}
+              onSelectHeading={(heading) =>
+                openActionAfterClose(() => onSelectHeading(heading))
+              }
+            />
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-1.5 px-3 pb-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => openActionAfterClose(onImportNote)}
               >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                  onClick={() => {
-                    onClose();
-                    onSelectFile(node.path);
-                  }}
-                >
-                  <FileText className="size-4 shrink-0" />
-                  <span className="truncate">{node.name}</span>
-                </button>
+                <Download className="size-3.5" />
+                <span>{i18n.importNote}</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                disabled={!hasActiveDoc}
+                onClick={() => openActionAfterClose(onExportNote)}
+              >
+                <Upload className="size-3.5" />
+                <span>{i18n.exportNote}</span>
+              </Button>
+            </div>
 
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={i18n.moreActions}
-                      title={i18n.moreActions}
+            <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-4">
+              {flatFiles.map((node) => {
+                const isActive = activeDocPath === node.path;
+                return (
+                  <div
+                    key={node.path}
+                    className={cn(
+                      'flex w-full items-center gap-1 rounded-sm px-2.5 py-1 text-[13px] transition-colors',
+                      isActive
+                        ? 'bg-accent-soft font-medium text-accent-brand'
+                        : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      onClick={() => {
+                        onClose();
+                        onSelectFile(node.path);
+                      }}
                     >
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onSelect={() => openActionAfterClose(() => onRenameEntry(node))}
-                    >
-                      <Pencil />
-                      <span>{i18n.rename}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => openActionAfterClose(() => onDeleteEntry(node))}
-                    >
-                      <Trash2 />
-                      <span>{i18n.delete}</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            );
-          })}
-        </div>
+                      <FileText className="size-4 shrink-0" />
+                      <span className="truncate">{node.name}</span>
+                    </button>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={i18n.moreActions}
+                          title={i18n.moreActions}
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => openActionAfterClose(() => onRenameEntry(node))}
+                        >
+                          <Pencil />
+                          <span>{i18n.rename}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => openActionAfterClose(() => onDeleteEntry(node))}
+                        >
+                          <Trash2 />
+                          <span>{i18n.delete}</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </SheetContent>
     </Sheet>
   );

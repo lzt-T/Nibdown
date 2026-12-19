@@ -1,6 +1,9 @@
 import {
+  forwardRef,
   type MouseEvent as ReactMouseEvent,
   useCallback,
+  useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
 } from 'react';
@@ -13,6 +16,10 @@ import {
   toPortableMarkdown,
   toPreviewMarkdown,
 } from '@/services/markdown/imagePathMapper';
+import type {
+  EditorNavigationHandle,
+  OutlineHeading,
+} from '@/services/markdown/outline';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
 import type { AppLocale, ResolvedTheme } from '@/types/preferences';
 
@@ -21,6 +28,26 @@ const ALLOWED_IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i;
 /** 编辑器内部已有独立交互行为的区域，两侧留白点击代理需跳过这些目标 */
 const EDITOR_INTERACTIVE_SELECTOR =
   '.ProseMirror, .zt-md-content-portal, .zt-md-portal, .zt-md-search-panel, .zt-md-header, .zt-md-error';
+/** 标题跳转后顶部呼吸间距与 Scroll-Spy 触发阈值（像素） */
+const HEADING_SCROLL_OFFSET_PX = 20;
+const HEADING_SPY_THRESHOLD_PX = 36;
+/** 跳转收束后的宽限锁定时间，防止异步滚动事件闪烁高亮 */
+const POST_JUMP_SCROLL_LOCK_MS = 180;
+/** 短距离平滑滚动等待收束的上限时间 */
+const SMOOTH_SCROLL_MAX_SETTLE_MS = 650;
+/** 应对 content-visibility: auto 布局展开的最大多帧收敛次数 */
+const MAX_CONVERGENCE_FRAMES = 24;
+const JUMP_POSITION_TOLERANCE_PX = 2;
+
+/** 获取 WYSIWYG 正文中的真实标题 DOM 节点（排除代码块内部元素） */
+function getEditorHeadingElements(container: HTMLElement): HTMLElement[] {
+  const nodes = container.querySelectorAll<HTMLElement>(
+    '.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6',
+  );
+  return Array.from(nodes).filter(
+    (el) => !el.closest('pre, .zt-md-code-block'),
+  );
+}
 
 interface MarkdownEditorPaneProps {
   editorKey: string;
@@ -31,24 +58,40 @@ interface MarkdownEditorPaneProps {
   theme: ResolvedTheme;
   locale: AppLocale;
   isMobile: boolean;
+  headingsCount: number;
   onChangePortable: (nextPortableMarkdown: string) => void;
   onErrorNotice: (message: string) => void;
+  onActiveHeadingChange?: (index: number | null) => void;
 }
 
 /** 集成 `zt-react-milkdown` 的所见即所得编辑面板 */
-export function MarkdownEditorPane({
-  editorKey,
-  docPath,
-  docDir,
-  portableMarkdown,
-  readOnly,
-  theme,
-  locale,
-  isMobile,
-  onChangePortable,
-  onErrorNotice,
-}: MarkdownEditorPaneProps) {
+export const MarkdownEditorPane = forwardRef<
+  EditorNavigationHandle,
+  MarkdownEditorPaneProps
+>(function MarkdownEditorPane(
+  {
+    editorKey,
+    docPath,
+    docDir,
+    portableMarkdown,
+    readOnly,
+    theme,
+    locale,
+    isMobile,
+    headingsCount,
+    onChangePortable,
+    onErrorNotice,
+    onActiveHeadingChange,
+  },
+  ref,
+) {
   const i18n = useI18n();
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const scrollLockUntilRef = useRef(0);
+  const cancelJumpRef = useRef<(() => void) | null>(null);
+  const lastActiveIndexRef = useRef<number | null>(null);
+  const onActiveHeadingChangeRef = useRef(onActiveHeadingChange);
+  onActiveHeadingChangeRef.current = onActiveHeadingChange;
   const docPathRef = useRef(docPath);
   docPathRef.current = docPath;
   const docDirRef = useRef(docDir);
@@ -57,6 +100,230 @@ export function MarkdownEditorPane({
   onErrorRef.current = onErrorNotice;
   const i18nRef = useRef(i18n);
   i18nRef.current = i18n;
+
+  const notifyActiveHeading = useCallback((nextIndex: number | null) => {
+    if (lastActiveIndexRef.current === nextIndex) return;
+    lastActiveIndexRef.current = nextIndex;
+    onActiveHeadingChangeRef.current?.(nextIndex);
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToHeading(heading: OutlineHeading) {
+        cancelJumpRef.current?.();
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        const headingEls = getEditorHeadingElements(container);
+        const target = headingEls[heading.index];
+        if (!target) return;
+
+        // 跳转期间全程锁定 Scroll-Spy，避免中途经过其他标题时高亮闪烁
+        scrollLockUntilRef.current = Number.POSITIVE_INFINITY;
+        notifyActiveHeading(heading.index);
+
+        let rafId: number | null = null;
+        let cancelled = false;
+
+        const measureDelta = () =>
+          target.getBoundingClientRect().top -
+          container.getBoundingClientRect().top -
+          HEADING_SCROLL_OFFSET_PX;
+
+        const computeClampedScrollTop = (delta: number) => {
+          const maxScrollTop = Math.max(
+            0,
+            container.scrollHeight - container.clientHeight,
+          );
+          return Math.min(maxScrollTop, Math.max(0, container.scrollTop + delta));
+        };
+
+        const finishJump = (keepGraceLock: boolean) => {
+          if (cancelled) return;
+          cancelled = true;
+          if (rafId !== null) {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          cancelJumpRef.current = null;
+          scrollLockUntilRef.current = keepGraceLock
+            ? performance.now() + POST_JUMP_SCROLL_LOCK_MS
+            : 0;
+        };
+
+        cancelJumpRef.current = () => {
+          finishJump(false);
+        };
+
+        /** 针对屏外 content-visibility: auto 块展开引起的高度变化进行多帧精确收敛 */
+        const startConvergence = () => {
+          let frameCount = 0;
+          let stableFrames = 0;
+          let lastScrollHeight = container.scrollHeight;
+
+          const step = () => {
+            rafId = null;
+            if (cancelled) return;
+            if (!target.isConnected) {
+              finishJump(false);
+              return;
+            }
+
+            const delta = measureDelta();
+            const clampedTarget = computeClampedScrollTop(delta);
+            const heightStable =
+              Math.abs(container.scrollHeight - lastScrollHeight) <= 1;
+            const atTarget =
+              Math.abs(delta) <= JUMP_POSITION_TOLERANCE_PX ||
+              (Math.abs(container.scrollTop - clampedTarget) <= 1 &&
+                heightStable);
+
+            if (atTarget) {
+              stableFrames += 1;
+              if (stableFrames >= 2) {
+                finishJump(true);
+                return;
+              }
+            } else {
+              stableFrames = 0;
+              lastScrollHeight = container.scrollHeight;
+              container.scrollTop = clampedTarget;
+            }
+
+            frameCount += 1;
+            if (frameCount >= MAX_CONVERGENCE_FRAMES) {
+              finishJump(true);
+              return;
+            }
+            rafId = window.requestAnimationFrame(step);
+          };
+
+          rafId = window.requestAnimationFrame(step);
+        };
+
+        const initialDelta = measureDelta();
+        const initialTargetTop = computeClampedScrollTop(initialDelta);
+
+        // 长距离跳转直接瞬移并多帧收敛，避免平滑滚动扫过大量未展开代码块导致停在半路
+        if (Math.abs(initialDelta) > container.clientHeight) {
+          container.scrollTop = initialTargetTop;
+          startConvergence();
+          return;
+        }
+
+        // 短距离保留平滑滚动，结束后若因内容展开产生偏差再补做收敛校准
+        const startTime = performance.now();
+        let lastScrollTop = container.scrollTop;
+        let idleFrames = 0;
+        container.scrollTo({ top: initialTargetTop, behavior: 'smooth' });
+
+        const waitSmoothSettle = () => {
+          rafId = null;
+          if (cancelled) return;
+          if (!target.isConnected) {
+            finishJump(false);
+            return;
+          }
+
+          if (Math.abs(container.scrollTop - lastScrollTop) <= 0.5) {
+            idleFrames += 1;
+          } else {
+            idleFrames = 0;
+            lastScrollTop = container.scrollTop;
+          }
+
+          if (
+            idleFrames >= 2 ||
+            performance.now() - startTime >= SMOOTH_SCROLL_MAX_SETTLE_MS
+          ) {
+            const remainingDelta = measureDelta();
+            const clampedRemaining = computeClampedScrollTop(remainingDelta);
+            if (
+              Math.abs(remainingDelta) > JUMP_POSITION_TOLERANCE_PX &&
+              Math.abs(container.scrollTop - clampedRemaining) > 1
+            ) {
+              container.scrollTop = clampedRemaining;
+              startConvergence();
+              return;
+            }
+            finishJump(true);
+            return;
+          }
+
+          rafId = window.requestAnimationFrame(waitSmoothSettle);
+        };
+
+        rafId = window.requestAnimationFrame(waitSmoothSettle);
+      },
+    }),
+    [notifyActiveHeading],
+  );
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    lastActiveIndexRef.current = null;
+    if (headingsCount === 0) {
+      notifyActiveHeading(null);
+      return;
+    }
+
+    let rafId: number | null = null;
+
+    const syncActiveHeading = () => {
+      rafId = null;
+      if (performance.now() < scrollLockUntilRef.current) return;
+      const headingEls = getEditorHeadingElements(container);
+      if (headingEls.length === 0) {
+        notifyActiveHeading(null);
+        return;
+      }
+      const thresholdTop =
+        container.getBoundingClientRect().top + HEADING_SPY_THRESHOLD_PX;
+      let activeIdx = 0;
+      for (let idx = 0; idx < headingEls.length; idx += 1) {
+        if (headingEls[idx].getBoundingClientRect().top <= thresholdTop) {
+          activeIdx = idx;
+        } else {
+          break;
+        }
+      }
+      notifyActiveHeading(activeIdx);
+    };
+
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncActiveHeading);
+    };
+
+    const releaseScrollLock = () => {
+      cancelJumpRef.current?.();
+      scrollLockUntilRef.current = 0;
+    };
+
+    container.addEventListener('scroll', scheduleSync, { passive: true });
+    container.addEventListener('wheel', releaseScrollLock, { passive: true });
+    container.addEventListener('touchstart', releaseScrollLock, {
+      passive: true,
+    });
+    container.addEventListener('pointerdown', releaseScrollLock, {
+      passive: true,
+    });
+    // 等待 Milkdown 完成本帧渲染后再执行初始章节高亮同步
+    scheduleSync();
+
+    return () => {
+      cancelJumpRef.current?.();
+      container.removeEventListener('scroll', scheduleSync);
+      container.removeEventListener('wheel', releaseScrollLock);
+      container.removeEventListener('touchstart', releaseScrollLock);
+      container.removeEventListener('pointerdown', releaseScrollLock);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [editorKey, headingsCount, notifyActiveHeading]);
 
   /** 仅在挂载/切文档键变化时计算初始预览文本，确保切换主题/语言不重装编辑器 */
   const initialPreview = useMemo(
@@ -199,6 +466,7 @@ export function MarkdownEditorPane({
 
   return (
     <div
+      ref={scrollContainerRef}
       className={cn(
         'flex min-h-0 flex-1 flex-col overflow-y-auto',
         isMobile ? 'px-3.5 pt-3' : 'px-8 pt-6',
@@ -221,4 +489,4 @@ export function MarkdownEditorPane({
       </div>
     </div>
   );
-}
+});

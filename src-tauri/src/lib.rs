@@ -3,6 +3,7 @@ pub mod error;
 pub mod fs;
 pub mod protocol;
 pub mod state;
+pub mod updater;
 
 use std::path::PathBuf;
 
@@ -51,8 +52,20 @@ pub fn run() {
 
     let app = builder
         .manage(AppState::new())
+        .manage(updater::UpdaterState::new())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init());
+
+    #[cfg(desktop)]
+    let app = app
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
+    #[cfg(target_os = "android")]
+    let app = app.plugin(updater::android::init_plugin());
+
+    let app = app
         .setup(|app| {
             #[cfg(desktop)]
             {
@@ -90,6 +103,14 @@ pub fn run() {
             commands::document::save_document_as,
             commands::document::import_markdown_to_mobile_root,
             commands::assets::save_local_image,
+            commands::updater::get_app_version,
+            commands::updater::check_for_update,
+            commands::updater::download_update,
+            commands::updater::cancel_update_download,
+            commands::updater::install_and_restart,
+            commands::updater::can_install_apk,
+            commands::updater::open_install_permission_settings,
+            commands::updater::install_downloaded_apk,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

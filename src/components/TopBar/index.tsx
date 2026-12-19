@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { SaveControl } from '@/components/TopBar/SaveControl';
+import { UpdateMenuItems } from '@/components/TopBar/UpdateMenuItems';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,6 +67,11 @@ interface TopBarProps {
   onToggleAutoSave: (enabled: boolean) => void;
   onSelectTheme: (theme: ThemePreference) => void;
   onSelectLocale: (locale: AppLocale) => void;
+  currentVersion: string | null;
+  autoCheckUpdate: boolean;
+  hasUnreadUpdate: boolean;
+  onCheckForUpdate: () => void;
+  onToggleAutoCheckUpdate: (enabled: boolean) => void;
 }
 
 const THEME_ICON_MAP = {
@@ -119,6 +125,11 @@ export function TopBar({
   onToggleAutoSave,
   onSelectTheme,
   onSelectLocale,
+  currentVersion,
+  autoCheckUpdate,
+  hasUnreadUpdate,
+  onCheckForUpdate,
+  onToggleAutoCheckUpdate,
 }: TopBarProps) {
   const i18n = useI18n();
   const ThemeIcon = THEME_ICON_MAP[theme];
@@ -266,9 +277,16 @@ export function TopBar({
               <Button
                 variant="ghost"
                 size="icon"
+                className="relative"
                 aria-label={i18n.moreActions}
               >
                 <MoreHorizontal className="size-4" />
+                {hasUnreadUpdate && (
+                  <span
+                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-brand"
+                    aria-hidden="true"
+                  />
+                )}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[172px]">
@@ -330,6 +348,15 @@ export function TopBar({
                   </DropdownMenuRadioGroup>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+
+              <DropdownMenuSeparator />
+              <UpdateMenuItems
+                currentVersion={currentVersion}
+                autoCheckUpdate={autoCheckUpdate}
+                hasUnreadUpdate={hasUnreadUpdate}
+                onCheckForUpdate={onCheckForUpdate}
+                onToggleAutoCheckUpdate={onToggleAutoCheckUpdate}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -512,6 +539,43 @@ export function TopBar({
             onToggleAutoSave={onToggleAutoSave}
           />
         )}
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative"
+                  aria-label={i18n.moreActions}
+                >
+                  <MoreHorizontal className="size-4" />
+                  {hasUnreadUpdate && (
+                    <span
+                      className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-brand"
+                      aria-hidden="true"
+                    />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{i18n.moreActions}</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent
+            align="end"
+            className="min-w-[208px]"
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
+            <UpdateMenuItems
+              currentVersion={currentVersion}
+              autoCheckUpdate={autoCheckUpdate}
+              hasUnreadUpdate={hasUnreadUpdate}
+              onCheckForUpdate={onCheckForUpdate}
+              onToggleAutoCheckUpdate={onToggleAutoCheckUpdate}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

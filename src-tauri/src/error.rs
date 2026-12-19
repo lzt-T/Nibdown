@@ -30,6 +30,21 @@ pub enum AppError {
 
     #[error("内部状态异常: {0}")]
     Internal(String),
+
+    #[error("更新操作失败: {0}")]
+    Updater(String),
+
+    #[error("安装包完整性校验失败: {0}")]
+    UpdateChecksumMismatch(String),
+
+    #[error("已取消下载更新")]
+    UpdateCancelled,
+
+    #[error("当前环境不支持应用内更新: {0}")]
+    UpdateNotSupported(String),
+
+    #[error("尚未配置更新验签公钥")]
+    UpdateNotConfigured,
 }
 
 /// 前端可消费的序列化错误载荷
@@ -53,6 +68,11 @@ impl AppError {
             Self::ImageTooLarge { .. } => "IMAGE_TOO_LARGE",
             Self::Io(_) => "IO_ERROR",
             Self::Internal(_) => "INTERNAL_ERROR",
+            Self::Updater(_) => "UPDATER_ERROR",
+            Self::UpdateChecksumMismatch(_) => "UPDATE_CHECKSUM_MISMATCH",
+            Self::UpdateCancelled => "UPDATE_CANCELLED",
+            Self::UpdateNotSupported(_) => "UPDATE_NOT_SUPPORTED",
+            Self::UpdateNotConfigured => "UPDATE_NOT_CONFIGURED",
         }
     }
 }

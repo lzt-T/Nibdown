@@ -1,18 +1,21 @@
 import { create } from 'zustand';
-import type { WorkspaceNode } from '@/types/workspace';
+import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
 
 interface WorkspaceState {
   isMobile: boolean;
   workspaceRoot: string | null;
   fileTree: WorkspaceNode[];
   sidebarOpen: boolean;
+  sidebarTab: SidebarTab;
   mobileDrawerOpen: boolean;
   loading: boolean;
   setEnvironment: (isMobile: boolean) => void;
   setWorkspace: (rootPath: string | null, tree: WorkspaceNode[]) => void;
   setFileTree: (tree: WorkspaceNode[]) => void;
   setSidebarOpen: (open: boolean) => void;
+  setSidebarTab: (tab: SidebarTab) => void;
   toggleSidebar: () => void;
+  toggleOutlinePanel: () => void;
   setMobileDrawerOpen: (open: boolean) => void;
   setLoading: (loading: boolean) => void;
 }
@@ -23,6 +26,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   workspaceRoot: null,
   fileTree: [],
   sidebarOpen: true,
+  sidebarTab: 'files',
   mobileDrawerOpen: false,
   loading: false,
 
@@ -45,8 +49,20 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     set({ sidebarOpen });
   },
 
+  setSidebarTab(sidebarTab) {
+    set({ sidebarTab });
+  },
+
   toggleSidebar() {
     set((state) => ({ sidebarOpen: !state.sidebarOpen }));
+  },
+
+  toggleOutlinePanel() {
+    set((state) =>
+      !state.sidebarOpen || state.sidebarTab !== 'outline'
+        ? { sidebarOpen: true, sidebarTab: 'outline' }
+        : { sidebarTab: 'files' },
+    );
   },
 
   setMobileDrawerOpen(mobileDrawerOpen) {

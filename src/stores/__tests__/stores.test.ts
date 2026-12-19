@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useDocumentStore } from '@/stores/documentStore';
 import { usePreferencesStore } from '@/stores/preferencesStore';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 
 describe('documentStore & preferencesStore', () => {
   beforeEach(() => {
@@ -9,6 +10,8 @@ describe('documentStore & preferencesStore', () => {
     usePreferencesStore.getState().setTheme('system');
     usePreferencesStore.getState().setLocale('zh-CN');
     usePreferencesStore.getState().setAutoSave(true);
+    usePreferencesStore.getState().setAutoCheckUpdate(true);
+    usePreferencesStore.getState().setSkippedUpdateVersion(null);
   });
 
   it('keeps clean state when toggling between WYSIWYG and source without edits', () => {
@@ -103,8 +106,25 @@ describe('documentStore & preferencesStore', () => {
       '@/stores/preferencesStore'
     );
     expect(reloadedStore.getState().autoSave).toBe(true);
+    expect(reloadedStore.getState().autoCheckUpdate).toBe(true);
+    expect(reloadedStore.getState().skippedUpdateVersion).toBeNull();
     expect(reloadedStore.getState().theme).toBe('dark');
     expect(reloadedStore.getState().locale).toBe('en-US');
+  });
+
+  it('persists autoCheckUpdate and skippedUpdateVersion preferences', () => {
+    const prefs = usePreferencesStore.getState();
+    prefs.setAutoCheckUpdate(false);
+    prefs.setSkippedUpdateVersion(' 0.2.0 ');
+
+    const persisted = JSON.parse(
+      window.localStorage.getItem('nibdown.preferences.v1') || '{}',
+    ) as { autoCheckUpdate: boolean; skippedUpdateVersion: string | null };
+    expect(persisted.autoCheckUpdate).toBe(false);
+    expect(persisted.skippedUpdateVersion).toBe('0.2.0');
+
+    prefs.setSkippedUpdateVersion('   ');
+    expect(usePreferencesStore.getState().skippedUpdateVersion).toBeNull();
   });
 
   it('handles race-safe markSaved, session guards, and error status reset', () => {
@@ -167,5 +187,29 @@ describe('documentStore & preferencesStore', () => {
     });
     expect(useDocumentStore.getState().isDirty).toBe(false);
     expect(useDocumentStore.getState().saveStatus).toBe('saved');
+  });
+
+  it('toggles sidebarTab and outline panel state cleanly', () => {
+    const ws = useWorkspaceStore.getState();
+    ws.setSidebarOpen(true);
+    ws.setSidebarTab('files');
+
+    expect(useWorkspaceStore.getState().sidebarTab).toBe('files');
+
+    // 侧栏收起时触发 toggleOutlinePanel 应展开并切到大纲
+    ws.setSidebarOpen(false);
+    ws.toggleOutlinePanel();
+    expect(useWorkspaceStore.getState().sidebarOpen).toBe(true);
+    expect(useWorkspaceStore.getState().sidebarTab).toBe('outline');
+
+    // 已展开且位于大纲页时再次触发应切回文件
+    ws.toggleOutlinePanel();
+    expect(useWorkspaceStore.getState().sidebarOpen).toBe(true);
+    expect(useWorkspaceStore.getState().sidebarTab).toBe('files');
+
+    // 已展开且位于文件页时触发应切到大纲
+    ws.toggleOutlinePanel();
+    expect(useWorkspaceStore.getState().sidebarOpen).toBe(true);
+    expect(useWorkspaceStore.getState().sidebarTab).toBe('outline');
   });
 });

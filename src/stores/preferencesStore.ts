@@ -13,6 +13,8 @@ interface PersistedPreferences {
   theme: ThemePreference;
   locale: AppLocale;
   autoSave: boolean;
+  autoCheckUpdate: boolean;
+  skippedUpdateVersion: string | null;
   recentWorkspaces: RecentItem[];
   recentFiles: RecentItem[];
 }
@@ -23,6 +25,8 @@ interface PreferencesState extends PersistedPreferences {
   setResolvedTheme: (resolved: ResolvedTheme) => void;
   setLocale: (locale: AppLocale) => void;
   setAutoSave: (autoSave: boolean) => void;
+  setAutoCheckUpdate: (autoCheckUpdate: boolean) => void;
+  setSkippedUpdateVersion: (version: string | null) => void;
   recordRecentWorkspace: (path: string) => void;
   recordRecentFile: (path: string) => void;
   pruneRecentPaths: (existingPaths: Set<string>) => void;
@@ -37,6 +41,8 @@ function loadPersistedPreferences(): PersistedPreferences {
     theme: 'system',
     locale: 'zh-CN',
     autoSave: true,
+    autoCheckUpdate: true,
+    skippedUpdateVersion: null,
     recentWorkspaces: [],
     recentFiles: [],
   };
@@ -57,6 +63,16 @@ function loadPersistedPreferences(): PersistedPreferences {
           : 'zh-CN',
       // 缺失或非布尔值时默认开启自动保存，兼容旧版偏好数据结构
       autoSave: typeof parsed.autoSave === 'boolean' ? parsed.autoSave : true,
+      // 缺失或非布尔值时默认开启自动检查更新，兼容旧版偏好数据结构
+      autoCheckUpdate:
+        typeof parsed.autoCheckUpdate === 'boolean'
+          ? parsed.autoCheckUpdate
+          : true,
+      skippedUpdateVersion:
+        typeof parsed.skippedUpdateVersion === 'string' &&
+        parsed.skippedUpdateVersion.trim()
+          ? parsed.skippedUpdateVersion.trim()
+          : null,
       recentWorkspaces: Array.isArray(parsed.recentWorkspaces)
         ? parsed.recentWorkspaces
         : [],
@@ -73,6 +89,19 @@ function persistPreferences(data: PersistedPreferences): void {
   } catch {
     // 忽略无痕模式等存储配额异常
   }
+}
+
+/** 从当前 Store 状态提取需要持久化的偏好快照 */
+function toPersistedSnapshot(state: PreferencesState): PersistedPreferences {
+  return {
+    theme: state.theme,
+    locale: state.locale,
+    autoSave: state.autoSave,
+    autoCheckUpdate: state.autoCheckUpdate,
+    skippedUpdateVersion: state.skippedUpdateVersion,
+    recentWorkspaces: state.recentWorkspaces,
+    recentFiles: state.recentFiles,
+  };
 }
 
 function resolveInitialTheme(pref: ThemePreference): ResolvedTheme {
@@ -99,7 +128,7 @@ function upsertRecentList(list: RecentItem[], targetPath: string): RecentItem[] 
 
 const initial = loadPersistedPreferences();
 
-/** 全局主题、语言、自动保存偏好与最近打开记录 Store */
+/** 全局主题、语言、自动保存、更新偏好与最近打开记录 Store */
 export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   ...initial,
   resolvedTheme: resolveInitialTheme(initial.theme),
@@ -107,14 +136,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   setTheme(theme) {
     const resolvedTheme = resolveInitialTheme(theme);
     set({ theme, resolvedTheme });
-    const state = get();
-    persistPreferences({
-      theme,
-      locale: state.locale,
-      autoSave: state.autoSave,
-      recentWorkspaces: state.recentWorkspaces,
-      recentFiles: state.recentFiles,
-    });
+    persistPreferences(toPersistedSnapshot(get()));
   },
 
   setResolvedTheme(resolvedTheme) {
@@ -123,52 +145,38 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setLocale(locale) {
     set({ locale });
-    const state = get();
-    persistPreferences({
-      theme: state.theme,
-      locale,
-      autoSave: state.autoSave,
-      recentWorkspaces: state.recentWorkspaces,
-      recentFiles: state.recentFiles,
-    });
+    persistPreferences(toPersistedSnapshot(get()));
   },
 
   setAutoSave(autoSave) {
     set({ autoSave });
-    const state = get();
-    persistPreferences({
-      theme: state.theme,
-      locale: state.locale,
-      autoSave,
-      recentWorkspaces: state.recentWorkspaces,
-      recentFiles: state.recentFiles,
-    });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setAutoCheckUpdate(autoCheckUpdate) {
+    set({ autoCheckUpdate });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setSkippedUpdateVersion(skippedUpdateVersion) {
+    const normalized =
+      typeof skippedUpdateVersion === 'string' && skippedUpdateVersion.trim()
+        ? skippedUpdateVersion.trim()
+        : null;
+    set({ skippedUpdateVersion: normalized });
+    persistPreferences(toPersistedSnapshot(get()));
   },
 
   recordRecentWorkspace(path) {
     const next = upsertRecentList(get().recentWorkspaces, path);
     set({ recentWorkspaces: next });
-    const state = get();
-    persistPreferences({
-      theme: state.theme,
-      locale: state.locale,
-      autoSave: state.autoSave,
-      recentWorkspaces: next,
-      recentFiles: state.recentFiles,
-    });
+    persistPreferences(toPersistedSnapshot(get()));
   },
 
   recordRecentFile(path) {
     const next = upsertRecentList(get().recentFiles, path);
     set({ recentFiles: next });
-    const state = get();
-    persistPreferences({
-      theme: state.theme,
-      locale: state.locale,
-      autoSave: state.autoSave,
-      recentWorkspaces: state.recentWorkspaces,
-      recentFiles: next,
-    });
+    persistPreferences(toPersistedSnapshot(get()));
   },
 
   pruneRecentPaths(existingPaths) {
@@ -180,12 +188,6 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       existingPaths.has(item.path),
     );
     set({ recentWorkspaces, recentFiles });
-    persistPreferences({
-      theme: state.theme,
-      locale: state.locale,
-      autoSave: state.autoSave,
-      recentWorkspaces,
-      recentFiles,
-    });
+    persistPreferences(toPersistedSnapshot(get()));
   },
 }));
