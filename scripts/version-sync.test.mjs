@@ -3,16 +3,21 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-// @ts-expect-error 纯 Node ESM 脚本未附带独立类型声明文件
-import { checkVersions, normalizeVersion, readCargoPackageVersion, syncVersions, updateCargoPackageVersion } from '../../scripts/version-sync.mjs';
+import {
+  checkVersions,
+  normalizeVersion,
+  readCargoPackageVersion,
+  syncVersions,
+  updateCargoPackageVersion,
+} from './version-sync.mjs';
 
 const SCRIPT_PATH = resolve(process.cwd(), 'scripts/version-sync.mjs');
-const tempDirs: string[] = [];
+const tempDirs = [];
 
 /**
  * 创建包含三份版本清单文件的临时项目夹具目录。
  */
-function createFixture(versions: { pkg: string; tauri: string; cargo: string }): string {
+function createFixture(versions) {
   const dir = mkdtempSync(join(tmpdir(), 'nibdown-version-sync-'));
   tempDirs.push(dir);
   mkdirSync(join(dir, 'src-tauri'), { recursive: true });
@@ -125,7 +130,7 @@ describe('version-sync', () => {
         stdio: 'pipe',
       });
     } catch (error) {
-      exitCode = (error as { status?: number }).status ?? 1;
+      exitCode = error?.status ?? 1;
     }
     expect(exitCode).toBe(1);
   });
