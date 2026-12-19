@@ -61,17 +61,17 @@ function getDocParentLabel(
     const normRoot = workspaceRoot.replace(/[\\/]+$/, '');
     if (normParent === normRoot) {
       const rootName = normRoot.split(/[\\/]/).filter(Boolean).pop();
-      return rootName ? `${rootName} /` : null;
+      return rootName || null;
     }
     if (
       normParent.startsWith(`${normRoot}/`) ||
       normParent.startsWith(`${normRoot}\\`)
     ) {
-      return `${normParent.slice(normRoot.length + 1).replace(/\\/g, '/')} /`;
+      return normParent.slice(normRoot.length + 1).replace(/[\\/]+/g, ' / ');
     }
   }
   const folder = normParent.split(/[\\/]/).filter(Boolean).pop();
-  return folder ? `${folder} /` : null;
+  return folder || null;
 }
 
 /** 晴空釉瓷工作区与多标签编辑器主页面（桌面端托盘+融合标签+浮页，移动端满幅+切换面板） */
@@ -644,6 +644,7 @@ export function EditorWorkspacePage() {
             onSelectRecentWorkspace={(path) =>
               dirtyGuard.runWithGuard(() => actions.openWorkspaceFolder(path))
             }
+            onOpenFolder={actions.handlePickFolder}
             onCreateFile={(parentDir) =>
               actions.openFileModal({ kind: 'create-file', parentDir })
             }

@@ -5,12 +5,12 @@ import {
   FilePlus2,
   FileText,
   Folder,
+  FolderOpen,
   FolderPlus,
   MoreHorizontal,
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { BrandMark } from '@/components/BrandMark';
 import { DocumentOutline } from '@/components/DocumentOutline';
 import { Button } from '@/components/ui/button';
 import {
@@ -54,6 +54,8 @@ interface SidebarTreeProps {
   onSelectHeading: (heading: OutlineHeading) => void;
   onSelectFile: (path: string) => void;
   onSelectRecentWorkspace: (path: string) => void;
+  /** 无工作区状态下点击子栏快捷按钮打开文件夹 */
+  onOpenFolder: () => void;
   onCreateFile: (parentDir: string) => void;
   onCreateFolder: (parentDir: string) => void;
   onRenameEntry: (node: WorkspaceNode) => void;
@@ -229,7 +231,7 @@ function TreeNodeRow({
   );
 }
 
-/** 桌面端可折叠工作区托盘侧边栏（柔和天蓝选中胶囊，无虚设搜索框） */
+/** 桌面端可折叠工作区托盘侧边栏（两层 48px+44px 与右侧浮页严格齐平） */
 export function SidebarTree({
   collapsed,
   activeTab,
@@ -246,6 +248,7 @@ export function SidebarTree({
   onSelectHeading,
   onSelectFile,
   onSelectRecentWorkspace,
+  onOpenFolder,
   onCreateFile,
   onCreateFolder,
   onRenameEntry,
@@ -253,7 +256,8 @@ export function SidebarTree({
 }: SidebarTreeProps) {
   const i18n = useI18n();
   const rootName =
-    workspaceRoot?.split(/[\\/]/).filter(Boolean).pop() || i18n.workspaceTitle;
+    workspaceRoot?.split(/[\\/]/).filter(Boolean).pop() ||
+    i18n.sidebarRecentTitle;
 
   return (
     <aside
@@ -262,16 +266,10 @@ export function SidebarTree({
         collapsed && 'pointer-events-none -ml-[256px] opacity-0',
       )}
     >
-      <div className="flex select-none items-center gap-2 px-4 pt-4 pb-2.5">
-        <BrandMark className="size-5 shrink-0" />
-        <span className="text-[14px] font-semibold tracking-tight text-foreground">
-          {i18n.appName}
-        </span>
-      </div>
-
-      <div className="mx-2.5 mb-2">
+      {/* 第一层 48px：对齐右侧 10px 顶距 + 38px 标签栏 */}
+      <div className="flex h-[48px] shrink-0 select-none items-end px-3 pb-[6px]">
         <div
-          className="grid grid-cols-2 items-center rounded-full border border-border bg-segmented-track p-0.5"
+          className="grid h-[28px] w-full grid-cols-2 items-center rounded-sm bg-segmented-track p-[2px]"
           role="tablist"
         >
           <button
@@ -279,7 +277,7 @@ export function SidebarTree({
             role="tab"
             aria-selected={activeTab === 'files'}
             className={cn(
-              'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+              'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
               activeTab === 'files'
                 ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
                 : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
@@ -294,7 +292,7 @@ export function SidebarTree({
             aria-selected={activeTab === 'outline'}
             disabled={!hasActiveDoc}
             className={cn(
-              'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-45',
+              'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-45',
               activeTab === 'outline'
                 ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
                 : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground',
@@ -307,9 +305,10 @@ export function SidebarTree({
       </div>
 
       {activeTab === 'outline' ? (
-        <div className="flex-1 overflow-y-auto px-2.5 pt-1 pb-4">
+        <div className="flex min-h-0 flex-1 flex-col">
           <DocumentOutline
             key={docSessionKey}
+            variant="sidebar"
             headings={headings}
             activeIndex={activeHeadingIndex}
             onSelectHeading={onSelectHeading}
@@ -317,14 +316,15 @@ export function SidebarTree({
         </div>
       ) : (
         <>
-          <div className="mx-2.5 flex items-center justify-between gap-1.5 border-b border-border/70 px-1.5 pt-1 pb-2">
+          {/* 第二层 44px：对齐右侧 44px 浮页顶栏底线 */}
+          <div className="mx-3 flex h-[44px] shrink-0 items-center justify-between gap-1.5 border-b border-border/80 px-1">
             <span
               className="truncate text-xs font-medium text-text-muted"
               title={workspaceRoot || undefined}
             >
               {rootName}
             </span>
-            {workspaceRoot && (
+            {workspaceRoot ? (
               <div className="flex items-center gap-0.5">
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -354,6 +354,20 @@ export function SidebarTree({
                   <TooltipContent>{i18n.newFolder}</TooltipContent>
                 </Tooltip>
               </div>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={onOpenFolder}
+                    aria-label={i18n.openFolder}
+                  >
+                    <FolderOpen className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{i18n.openFolder}</TooltipContent>
+              </Tooltip>
             )}
           </div>
 
@@ -375,10 +389,10 @@ export function SidebarTree({
                 ))}
               </div>
             ) : (
-              <div className="mt-1 flex flex-col gap-0.5 px-0.5">
+              <div className="mt-0 flex flex-col gap-0.5 px-0.5">
                 {recentWorkspaces.length > 0 && (
                   <>
-                    <div className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
+                    <div className="px-2.5 pt-1 pb-1 text-[11.5px] font-medium text-text-muted">
                       {i18n.recentWorkspaces}
                     </div>
                     {recentWorkspaces.map((item) => (
@@ -398,7 +412,12 @@ export function SidebarTree({
 
                 {recentFiles.length > 0 && (
                   <>
-                    <div className="mt-2 px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
+                    <div
+                      className={cn(
+                        'px-2.5 pb-1 text-[11.5px] font-medium text-text-muted',
+                        recentWorkspaces.length > 0 ? 'mt-2 pt-2' : 'pt-1',
+                      )}
+                    >
                       {i18n.recentFiles}
                     </div>
                     {recentFiles.map((item) => (

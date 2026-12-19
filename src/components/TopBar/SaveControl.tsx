@@ -72,13 +72,13 @@ export function SaveControl({
     if (saveStatus === 'error') {
       return (
         <DropdownMenu>
-          <div className="inline-flex h-[32px] shrink-0 items-stretch overflow-hidden rounded-sm border border-destructive/25 bg-danger-soft text-destructive">
+          <div className="inline-flex h-7 shrink-0 items-stretch overflow-hidden rounded-sm border border-destructive/25 bg-danger-soft text-destructive">
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
                   onClick={onSave}
-                  className="inline-flex items-center gap-1.5 px-2.5 text-[12.5px] font-medium outline-none transition-colors hover:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-destructive/40"
+                  className="inline-flex items-center gap-1.5 px-2.5 text-xs font-medium outline-none transition-colors hover:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-destructive/40"
                   aria-label={`${i18n.saveFailed}: ${i18n.retrySave}`}
                 >
                   <AlertCircle className="size-3.5 shrink-0" />
@@ -128,11 +128,11 @@ export function SaveControl({
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="h-[32px] gap-1.5 rounded-sm border border-transparent px-2.5 text-muted-foreground hover:border-border hover:bg-surface hover:text-foreground"
+            className="h-7 gap-1.5 rounded-sm border border-transparent px-2 text-muted-foreground hover:border-border hover:bg-surface hover:text-foreground"
             aria-label={statusLabel}
           >
             {statusIcon}
-            <span className="text-[12.5px] font-medium">{statusLabel}</span>
+            <span className="text-xs font-medium">{statusLabel}</span>
             <ChevronDown className="size-3 text-text-muted" />
           </Button>
         </DropdownMenuTrigger>
@@ -144,14 +144,14 @@ export function SaveControl({
   // 手动模式、未命名文档或只读文档：保留钴蓝主分裂按钮，右侧箭头始终可切换自动保存
   return (
     <DropdownMenu>
-      <div className="inline-flex h-[32px] shrink-0 items-stretch overflow-hidden rounded-sm shadow-glaze-sm">
+      <div className="inline-flex h-7 shrink-0 items-stretch overflow-hidden rounded-sm shadow-glaze-sm">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               onClick={onSave}
               disabled={!isDirty || readOnly}
               aria-label={i18n.save}
-              className="h-full rounded-none border-0 pr-2.5 pl-3 shadow-none focus-visible:ring-inset focus-visible:ring-offset-0"
+              className="h-full rounded-none border-0 pr-2 pl-2.5 text-xs shadow-none focus-visible:ring-inset focus-visible:ring-offset-0"
             >
               <Save className="size-3.5" />
               <span>{i18n.save}</span>

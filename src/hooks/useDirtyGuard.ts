@@ -157,6 +157,7 @@ export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
   }, []);
 
   useEffect(() => {
+    let disposed = false;
     let unlisten: (() => void) | undefined;
     try {
       const win = getCurrentWindow();
@@ -177,12 +178,18 @@ export function useDirtyGuard(options?: DirtyGuardOptions): DirtyGuardState {
           evaluateAndExecute(closeAction, undefined);
         })
         .then((dispose) => {
-          unlisten = dispose;
+          // 卸载后监听才注册完成时立即释放，避免重复注册
+          if (disposed) {
+            dispose();
+          } else {
+            unlisten = dispose;
+          }
         });
     } catch {
       // 单元测试或非 Tauri 宿主忽略窗口监听
     }
     return () => {
+      disposed = true;
       unlisten?.();
     };
   }, [evaluateAndExecute]);

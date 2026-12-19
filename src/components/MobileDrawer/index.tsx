@@ -126,7 +126,7 @@ export function MobileDrawer({
 
         <div className="px-3 pb-2">
           <div
-            className="grid grid-cols-2 items-center rounded-full border border-border bg-segmented-track p-0.5"
+            className="grid h-[28px] grid-cols-2 items-center rounded-sm bg-segmented-track p-[2px]"
             role="tablist"
           >
             <button
@@ -134,7 +134,7 @@ export function MobileDrawer({
               role="tab"
               aria-selected={activeTab === 'files'}
               className={cn(
-                'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+                'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
                 activeTab === 'files'
                   ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
                   : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
@@ -149,7 +149,7 @@ export function MobileDrawer({
               aria-selected={activeTab === 'outline'}
               disabled={!hasActiveDoc}
               className={cn(
-                'whitespace-nowrap rounded-full border px-2.5 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-45',
+                'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-45',
                 activeTab === 'outline'
                   ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
                   : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground',
@@ -162,9 +162,10 @@ export function MobileDrawer({
         </div>
 
         {activeTab === 'outline' ? (
-          <div className="flex flex-1 flex-col overflow-y-auto px-2.5 pt-1 pb-4">
+          <div className="flex min-h-0 flex-1 flex-col">
             <DocumentOutline
               key={docSessionKey}
+              variant="drawer"
               headings={headings}
               activeIndex={activeHeadingIndex}
               onSelectHeading={(heading) =>

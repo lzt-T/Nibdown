@@ -5,6 +5,7 @@ import {
   Download,
   File,
   FilePlus2,
+  Folder,
   FolderOpen,
   Languages,
   Loader2,
@@ -157,7 +158,7 @@ export function TopBar({
 
   const modeSwitcher = docName ? (
     <div
-      className="inline-flex shrink-0 items-center rounded-full border border-border bg-segmented-track p-0.5"
+      className="inline-flex h-[28px] shrink-0 items-center rounded-sm bg-segmented-track p-[2px]"
       role="tablist"
     >
       <button
@@ -165,7 +166,7 @@ export function TopBar({
         role="tab"
         aria-selected={editorMode === 'wysiwyg'}
         className={cn(
-          'whitespace-nowrap rounded-full border px-3 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2.5 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
           editorMode === 'wysiwyg'
             ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
             : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
@@ -179,7 +180,7 @@ export function TopBar({
         role="tab"
         aria-selected={editorMode === 'source'}
         className={cn(
-          'whitespace-nowrap rounded-full border px-3 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2.5 text-xs leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
           editorMode === 'source'
             ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
             : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
@@ -399,17 +400,17 @@ export function TopBar({
   }
 
   return (
-    <header className="grid h-[52px] min-h-[52px] select-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-border bg-sheet px-4">
+    <header className="grid h-[44px] min-h-[44px] select-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-border bg-sheet px-3">
       <div className="flex min-w-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               onClick={onToggleNavigation}
               aria-label={i18n.toggleSidebar}
             >
-              <PanelLeft className="size-[17px]" />
+              <PanelLeft className="size-[16px]" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{i18n.toggleSidebar}</TooltipContent>
@@ -419,11 +420,11 @@ export function TopBar({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               onClick={onOpenFolder}
               aria-label={i18n.openFolder}
             >
-              <FolderOpen className="size-[16px]" />
+              <FolderOpen className="size-[15px]" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{i18n.openFolder}</TooltipContent>
@@ -433,7 +434,7 @@ export function TopBar({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               onClick={onOpenFile}
               aria-label={i18n.openFile}
             >
@@ -452,11 +453,11 @@ export function TopBar({
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               onClick={onCreateNote}
               aria-label={i18n.newNote}
             >
-              <FilePlus2 className="size-[16px]" />
+              <FilePlus2 className="size-[15px]" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{i18n.newNote}</TooltipContent>
@@ -490,8 +491,12 @@ export function TopBar({
               {hideDocTitle && docName && (
                 <div className="flex min-w-0 items-center gap-2">
                   {docParentLabel && (
-                    <span className="max-w-[260px] truncate text-[12px] leading-tight text-text-muted">
-                      {docParentLabel}
+                    <span
+                      className="flex min-w-0 max-w-[260px] items-center gap-1.5 text-[12px] leading-tight text-text-muted"
+                      title={docParentLabel}
+                    >
+                      <Folder className="size-3.5 shrink-0 text-text-muted/80" />
+                      <span className="truncate">{docParentLabel}</span>
                     </span>
                   )}
                   {readOnly && (
@@ -511,17 +516,17 @@ export function TopBar({
 
       <div className="flex items-center justify-center">{modeSwitcher}</div>
 
-      <div className="flex min-w-0 items-center justify-end gap-1.5">
+      <div className="flex min-w-0 items-center justify-end gap-1">
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   aria-label={i18n.themeMenu}
                 >
-                  <ThemeIcon className="size-4" />
+                  <ThemeIcon className="size-[15px]" />
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
@@ -601,14 +606,14 @@ export function TopBar({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   className="relative"
                   aria-label={i18n.moreActions}
                 >
                   <MoreHorizontal className="size-4" />
                   {hasUnreadUpdate && (
                     <span
-                      className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-brand"
+                      className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-brand"
                       aria-hidden="true"
                     />
                   )}

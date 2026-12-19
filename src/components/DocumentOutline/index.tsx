@@ -23,13 +23,16 @@ interface DocumentOutlineProps {
   activeIndex: number | null;
   /** 点击某一项标题时触发跳转回调 */
   onSelectHeading: (heading: OutlineHeading) => void;
+  /** 展示场景：桌面侧栏自带等高对齐固定子栏，移动端抽屉仅在需要时渲染操作行 */
+  variant?: 'sidebar' | 'drawer';
 }
 
-/** 复用在桌面侧栏与移动端抽屉中的可折叠文档标题大纲组件 */
+/** 复用在桌面侧栏与移动端抽屉中的可折叠文档标题大纲组件（头部固定不随列表滚动） */
 export function DocumentOutline({
   headings,
   activeIndex,
   onSelectHeading,
+  variant = 'sidebar',
 }: DocumentOutlineProps) {
   const i18n = useI18n();
   const [collapsedIndices, setCollapsedIndices] = useState<Set<number>>(
@@ -104,108 +107,127 @@ export function DocumentOutline({
     }
   }, [visibleActiveIndex]);
 
-  if (headings.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
-        <ListTree className="size-6 text-text-muted/70" strokeWidth={1.6} />
-        <p className="m-0 text-[13px] font-medium text-muted-foreground">
-          {i18n.outlineEmptyTitle}
-        </p>
-        <p className="m-0 max-w-[180px] text-xs leading-relaxed text-text-muted">
-          {i18n.outlineEmptyDesc}
-        </p>
-      </div>
-    );
-  }
+  const toggleCollapseButton =
+    collapseAllIndices.length > 0 ? (
+      <Button
+        variant="ghost"
+        size="xs"
+        className="gap-1 px-1.5 font-normal text-text-muted hover:text-foreground"
+        onClick={handleToggleCollapseAll}
+      >
+        {isAllCollapsed ? (
+          <ChevronsUpDown className="size-3.5" />
+        ) : (
+          <ChevronsDownUp className="size-3.5" />
+        )}
+        <span>
+          {isAllCollapsed ? i18n.outlineExpandAll : i18n.outlineCollapseAll}
+        </span>
+      </Button>
+    ) : null;
 
   return (
-    <div className="flex flex-col">
-      {collapseAllIndices.length > 0 && (
-        <div className="mb-1 flex items-center justify-end px-1">
-          <Button
-            variant="ghost"
-            size="xs"
-            className="gap-1 px-1.5 font-normal text-text-muted hover:text-foreground"
-            onClick={handleToggleCollapseAll}
-          >
-            {isAllCollapsed ? (
-              <ChevronsUpDown className="size-3.5" />
-            ) : (
-              <ChevronsDownUp className="size-3.5" />
-            )}
-            <span>
-              {isAllCollapsed ? i18n.outlineExpandAll : i18n.outlineCollapseAll}
-            </span>
-          </Button>
+    <div className="flex h-full min-h-0 flex-col">
+      {variant === 'sidebar' ? (
+        <div className="mx-3 flex h-[44px] shrink-0 items-center justify-between gap-1.5 border-b border-border/80 px-1">
+          <span className="truncate text-xs font-medium text-text-muted">
+            {i18n.outlineSectionTitle}
+          </span>
+          {toggleCollapseButton}
         </div>
+      ) : (
+        toggleCollapseButton && (
+          <div className="flex shrink-0 items-center justify-end px-3 pb-1">
+            {toggleCollapseButton}
+          </div>
+        )
       )}
 
-      <nav aria-label={i18n.outlineAriaLabel} className="flex flex-col gap-0.5">
-        {visibleNodes.map((node) => {
-          const { heading, hasChildren, depth } = node;
-          const isActive = visibleActiveIndex === heading.index;
-          const isCollapsed = collapsedIndices.has(heading.index);
-          const indentPx = 8 + depth * 12;
+      <div
+        className={cn(
+          'flex-1 overflow-y-auto px-2.5 pb-4',
+          variant === 'sidebar' ? 'pt-2' : 'pt-1',
+        )}
+      >
+        {headings.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+            <ListTree className="size-6 text-text-muted/70" strokeWidth={1.6} />
+            <p className="m-0 text-[13px] font-medium text-muted-foreground">
+              {i18n.outlineEmptyTitle}
+            </p>
+            <p className="m-0 max-w-[180px] text-xs leading-relaxed text-text-muted">
+              {i18n.outlineEmptyDesc}
+            </p>
+          </div>
+        ) : (
+          <nav aria-label={i18n.outlineAriaLabel} className="flex flex-col gap-0.5">
+            {visibleNodes.map((node) => {
+              const { heading, hasChildren, depth } = node;
+              const isActive = visibleActiveIndex === heading.index;
+              const isCollapsed = collapsedIndices.has(heading.index);
+              const indentPx = 8 + depth * 12;
 
-          return (
-            <div
-              key={heading.id}
-              ref={(el) => {
-                if (el) {
-                  itemRefs.current.set(heading.index, el);
-                } else {
-                  itemRefs.current.delete(heading.index);
-                }
-              }}
-              className={cn(
-                'flex w-full items-center gap-1 rounded-sm text-[13px] leading-snug transition-colors',
-                isActive
-                  ? 'bg-accent-soft font-medium text-accent-brand'
-                  : 'text-muted-foreground hover:bg-hover hover:text-foreground',
-              )}
-              style={{ paddingLeft: `${indentPx}px` }}
-            >
-              {hasChildren ? (
-                <button
-                  type="button"
-                  aria-expanded={!isCollapsed}
-                  aria-label={
-                    isCollapsed
-                      ? i18n.outlineExpandSection
-                      : i18n.outlineCollapseSection
-                  }
+              return (
+                <div
+                  key={heading.id}
+                  ref={(el) => {
+                    if (el) {
+                      itemRefs.current.set(heading.index, el);
+                    } else {
+                      itemRefs.current.delete(heading.index);
+                    }
+                  }}
                   className={cn(
-                    'inline-flex h-6 w-4 shrink-0 items-center justify-center rounded-[4px] border-none bg-transparent p-0 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
+                    'flex w-full items-center gap-1 rounded-sm text-[13px] leading-snug transition-colors',
                     isActive
-                      ? 'text-accent-brand/80 hover:text-accent-brand'
-                      : 'text-text-muted/80 hover:text-foreground',
+                      ? 'bg-accent-soft font-medium text-accent-brand'
+                      : 'text-muted-foreground hover:bg-hover hover:text-foreground',
                   )}
-                  onClick={() => toggleNode(heading.index)}
+                  style={{ paddingLeft: `${indentPx}px` }}
                 >
-                  <ChevronRight
-                    className={cn(
-                      'size-3.5 transition-transform duration-150',
-                      !isCollapsed && 'rotate-90',
-                    )}
-                  />
-                </button>
-              ) : (
-                <span aria-hidden="true" className="inline-block w-4 shrink-0" />
-              )}
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      aria-expanded={!isCollapsed}
+                      aria-label={
+                        isCollapsed
+                          ? i18n.outlineExpandSection
+                          : i18n.outlineCollapseSection
+                      }
+                      className={cn(
+                        'inline-flex h-6 w-4 shrink-0 items-center justify-center rounded-[4px] border-none bg-transparent p-0 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
+                        isActive
+                          ? 'text-accent-brand/80 hover:text-accent-brand'
+                          : 'text-text-muted/80 hover:text-foreground',
+                      )}
+                      onClick={() => toggleNode(heading.index)}
+                    >
+                      <ChevronRight
+                        className={cn(
+                          'size-3.5 transition-transform duration-150',
+                          !isCollapsed && 'rotate-90',
+                        )}
+                      />
+                    </button>
+                  ) : (
+                    <span aria-hidden="true" className="inline-block w-4 shrink-0" />
+                  )}
 
-              <button
-                type="button"
-                aria-current={isActive ? 'location' : undefined}
-                title={heading.text}
-                className="flex min-w-0 flex-1 items-center border-none bg-transparent py-1.5 pr-2 text-left text-inherit outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                onClick={() => onSelectHeading(heading)}
-              >
-                <span className="truncate">{heading.text}</span>
-              </button>
-            </div>
-          );
-        })}
-      </nav>
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'location' : undefined}
+                    title={heading.text}
+                    className="flex min-w-0 flex-1 items-center border-none bg-transparent py-1.5 pr-2 text-left text-inherit outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    onClick={() => onSelectHeading(heading)}
+                  >
+                    <span className="truncate">{heading.text}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </nav>
+        )}
+      </div>
     </div>
   );
 }

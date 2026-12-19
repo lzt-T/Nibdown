@@ -31,6 +31,8 @@ export interface I18nMessages {
   toggleSidebar: string;
   sidebarTabFiles: string;
   sidebarTabOutline: string;
+  sidebarRecentTitle: string;
+  outlineSectionTitle: string;
   outlineEmptyTitle: string;
   outlineEmptyDesc: string;
   outlineAriaLabel: string;
@@ -150,6 +152,8 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     toggleSidebar: '切换侧边栏',
     sidebarTabFiles: '文件',
     sidebarTabOutline: '大纲',
+    sidebarRecentTitle: '最近记录',
+    outlineSectionTitle: '目录',
     outlineEmptyTitle: '暂无标题',
     outlineEmptyDesc: '使用 # 添加标题后，这里会自动生成目录。',
     outlineAriaLabel: '文档大纲',
@@ -267,6 +271,8 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     toggleSidebar: 'Toggle Sidebar',
     sidebarTabFiles: 'Files',
     sidebarTabOutline: 'Outline',
+    sidebarRecentTitle: 'Recent',
+    outlineSectionTitle: 'Contents',
     outlineEmptyTitle: 'No Headings',
     outlineEmptyDesc: 'Add headings with # to build an outline automatically.',
     outlineAriaLabel: 'Document outline',
