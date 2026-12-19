@@ -231,59 +231,156 @@
   }
 }
 
-/* 消除 Milkdown 根容器外框与独立底色，使其无缝融入瓷白/深釉浮页画布并纵向撑满编辑区 */
-.nb-editor-canvas .zt-md:not(#\#):not(#\#):not(#\#) {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-  border: none;
-  border-radius: 0;
-  background-color: transparent;
-}
+/* Sheet 抽屉与遮罩专用纯 GPU 合成动画，脱离全局 enter/exit 与 filter: blur(0) 污染 */
+@layer components {
+  @keyframes nb-sheet-overlay-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 
-.nb-editor-canvas .zt-md-body:not(#\#):not(#\#):not(#\#) {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-}
+  @keyframes nb-sheet-overlay-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 
-.nb-editor-canvas .zt-md-editor:not(#\#):not(#\#):not(#\#) {
-  flex: 1 0 auto;
-  padding-bottom: 4.5rem;
-}
+  @keyframes nb-sheet-in-left {
+    from {
+      transform: translate3d(-100%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
 
-@media (width <= 767px) {
-  .nb-editor-canvas .zt-md-editor:not(#\#):not(#\#):not(#\#) {
-    padding-bottom: 3rem;
+  @keyframes nb-sheet-out-left {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-100%, 0, 0);
+    }
+  }
+
+  @keyframes nb-sheet-in-right {
+    from {
+      transform: translate3d(100%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes nb-sheet-out-right {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+
+  @keyframes nb-sheet-in-top {
+    from {
+      transform: translate3d(0, -100%, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes nb-sheet-out-top {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(0, -100%, 0);
+    }
+  }
+
+  @keyframes nb-sheet-in-bottom {
+    from {
+      transform: translate3d(0, 100%, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes nb-sheet-out-bottom {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 100%, 0);
+    }
+  }
+
+  .nb-sheet-overlay {
+    will-change: opacity;
+    contain: layout paint style;
+  }
+
+  .nb-sheet-overlay[data-state='open'] {
+    animation: nb-sheet-overlay-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .nb-sheet-overlay[data-state='closed'] {
+    animation: nb-sheet-overlay-out 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  .nb-sheet-content {
+    will-change: transform;
+    contain: layout paint style;
+    backface-visibility: hidden;
+  }
+
+  .nb-sheet-content[data-side='left'][data-state='open'] {
+    animation: nb-sheet-in-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .nb-sheet-content[data-side='left'][data-state='closed'] {
+    animation: nb-sheet-out-left 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  .nb-sheet-content[data-side='right'][data-state='open'] {
+    animation: nb-sheet-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .nb-sheet-content[data-side='right'][data-state='closed'] {
+    animation: nb-sheet-out-right 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  .nb-sheet-content[data-side='top'][data-state='open'] {
+    animation: nb-sheet-in-top 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .nb-sheet-content[data-side='top'][data-state='closed'] {
+    animation: nb-sheet-out-top 190ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+
+  .nb-sheet-content[data-side='bottom'][data-state='open'] {
+    animation: nb-sheet-in-bottom 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .nb-sheet-content[data-side='bottom'][data-state='closed'] {
+    animation: nb-sheet-out-bottom 190ms cubic-bezier(0.4, 0, 1, 1) both;
   }
 }
 
-.nb-editor-canvas .zt-md.zt-md-light:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) {
-  --zt-bg: var(--nb-bg-sheet);
-  --zt-surface: transparent;
-  --zt-elevated: #f3f6fa;
-  --zt-popover: var(--nb-bg-elevated);
-  --zt-hover: var(--nb-bg-hover);
-  --zt-active: var(--nb-bg-active);
-  --zt-fg: var(--nb-text-primary);
-  --zt-muted: var(--nb-text-muted);
-  --zt-border: var(--nb-border-subtle);
-  --zt-border-strong: var(--nb-border-strong);
-  --zt-accent: var(--nb-accent);
-}
-
-.nb-editor-canvas .zt-md.zt-md-dark:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) {
-  --zt-bg: var(--nb-bg-sheet);
-  --zt-surface: transparent;
-  --zt-elevated: #1c2432;
-  --zt-popover: var(--nb-bg-elevated);
-  --zt-hover: var(--nb-bg-hover);
-  --zt-active: var(--nb-bg-active);
-  --zt-fg: var(--nb-text-primary);
-  --zt-muted: var(--nb-text-secondary);
-  --zt-border: var(--nb-border-subtle);
-  --zt-border-strong: var(--nb-border-strong);
-  --zt-accent: var(--nb-accent);
+@media (prefers-reduced-motion: reduce) {
+  .nb-sheet-overlay,
+  .nb-sheet-content {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 /* 隐藏桌面端横向标签栏原生滚动条，同时保留滚轮与触摸横滚能力 */

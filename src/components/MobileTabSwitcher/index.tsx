@@ -9,14 +9,17 @@ import {
 } from '@/components/ui/sheet';
 import { formatMessage, useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import type { DocumentTab } from '@/types/document';
 
 interface MobileTabSwitcherProps {
-  open: boolean;
+  /** 可选受控开关状态；未传入时内部自订阅 workspaceStore，避免外层整页重渲染 */
+  open?: boolean;
   tabs: DocumentTab[];
   activeTabId: string | null;
   getParentLabel: (parentDir: string) => string | null;
-  onOpenChange: (open: boolean) => void;
+  /** 可选受控变更回调；未传入时直接更新 workspaceStore */
+  onOpenChange?: (open: boolean) => void;
   onSelectTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onCreateNote: () => void;
@@ -34,12 +37,31 @@ export function MobileTabSwitcher({
   onCreateNote,
 }: MobileTabSwitcherProps) {
   const i18n = useI18n();
+  const storeOpen = useWorkspaceStore((state) => state.mobileTabSwitcherOpen);
+  const setStoreOpen = useWorkspaceStore(
+    (state) => state.setMobileTabSwitcherOpen,
+  );
+  const resolvedOpen = open ?? storeOpen;
+  const handleOpenChange = onOpenChange ?? setStoreOpen;
+
+  /** 粗指针（触摸移动端）跳过自动聚焦，避免面板开闭首帧产生焦点框与滚动抖动 */
+  const preventTouchAutoFocus = (event: Event) => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
+      event.preventDefault();
+    }
+  };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={resolvedOpen} onOpenChange={handleOpenChange}>
       <SheetContent
         side="bottom"
         className="max-h-[70dvh] rounded-t-sheet bg-sheet pb-[env(safe-area-inset-bottom,0px)]"
+        onOpenAutoFocus={preventTouchAutoFocus}
+        onCloseAutoFocus={preventTouchAutoFocus}
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <div className="min-w-0">
@@ -56,7 +78,7 @@ export function MobileTabSwitcher({
             variant="outline"
             size="sm"
             onClick={() => {
-              onOpenChange(false);
+              handleOpenChange(false);
               onCreateNote();
             }}
           >
@@ -84,7 +106,7 @@ export function MobileTabSwitcher({
                   type="button"
                   onClick={() => {
                     onSelectTab(tab.id);
-                    onOpenChange(false);
+                    handleOpenChange(false);
                   }}
                   className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left outline-none"
                 >

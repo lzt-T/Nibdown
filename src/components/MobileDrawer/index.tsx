@@ -23,6 +23,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import type { OutlineHeading } from '@/services/markdown/outline';
 import type { AppLocale, ThemePreference } from '@/types/preferences';
 import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
@@ -41,7 +42,8 @@ const THEME_OPTIONS: ReadonlyArray<ThemePreference> = ['light', 'dark', 'system'
 const LOCALE_OPTIONS: ReadonlyArray<AppLocale> = ['zh-CN', 'en-US'];
 
 interface MobileDrawerProps {
-  open: boolean;
+  /** 可选受控开关状态；未传入时内部自订阅 workspaceStore，避免外层整页重渲染 */
+  open?: boolean;
   activeTab: SidebarTab;
   docSessionKey: string | number;
   headings: OutlineHeading[];
@@ -52,7 +54,8 @@ interface MobileDrawerProps {
   hasActiveDoc: boolean;
   theme: ThemePreference;
   locale: AppLocale;
-  onClose: () => void;
+  /** 可选受控关闭回调；未传入时直接关闭 workspaceStore 中的抽屉状态 */
+  onClose?: () => void;
   onSelectTab: (tab: SidebarTab) => void;
   onSelectHeading: (heading: OutlineHeading) => void;
   onSelectFile: (path: string) => void;
@@ -103,8 +106,23 @@ export function MobileDrawer({
   onSelectLocale,
 }: MobileDrawerProps) {
   const i18n = useI18n();
+  const storeOpen = useWorkspaceStore((state) => state.mobileDrawerOpen);
+  const setStoreOpen = useWorkspaceStore((state) => state.setMobileDrawerOpen);
+  const resolvedOpen = open ?? storeOpen;
+  const handleClose = onClose ?? (() => setStoreOpen(false));
   const flatFiles = flattenMarkdownNodes(fileTree);
   const ThemeIcon = THEME_ICON_MAP[theme];
+
+  /** 粗指针（触摸移动端）跳过自动聚焦，避免开/关抽屉首帧产生焦点框与滚动抖动 */
+  const preventTouchAutoFocus = (event: Event) => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
+      event.preventDefault();
+    }
+  };
 
   const themeLabelMap: Record<ThemePreference, string> = {
     light: i18n.themeLight,
@@ -118,21 +136,23 @@ export function MobileDrawer({
 
   /** 先关闭菜单与抽屉再打开弹窗，规避嵌套 Overlay 的 pointer-events 锁定残留 */
   const openActionAfterClose = (action: () => void) => {
-    onClose();
+    handleClose();
     window.setTimeout(action, 0);
   };
 
   return (
     <Sheet
-      open={open}
+      open={resolvedOpen}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
+        if (!nextOpen) handleClose();
       }}
     >
       <SheetContent
         side="left"
         className="pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
         aria-describedby={undefined}
+        onOpenAutoFocus={preventTouchAutoFocus}
+        onCloseAutoFocus={preventTouchAutoFocus}
       >
         <div className="flex items-center justify-between gap-1.5 px-3 pt-2.5 pb-2">
           <SheetTitle className="truncate">
@@ -153,7 +173,7 @@ export function MobileDrawer({
             <Button
               variant="ghost"
               size="icon"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label={i18n.cancel}
             >
               <X className="size-4" />
@@ -251,7 +271,7 @@ export function MobileDrawer({
                       type="button"
                       className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                       onClick={() => {
-                        onClose();
+                        handleClose();
                         onSelectFile(node.path);
                       }}
                     >

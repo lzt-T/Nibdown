@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   AlertCircle,
   Check,
@@ -106,7 +107,7 @@ function isMacPlatform(): boolean {
 }
 
 /** 晴空釉瓷顶部操作栏（桌面端内嵌浮页顶部配药丸模式切换，移动端满幅溢出收纳） */
-export function TopBar({
+export const TopBar = memo(function TopBar({
   isMobile,
   docName,
   hasDocPath,
@@ -631,4 +632,4 @@ export function TopBar({
       </div>
     </header>
   );
-}
+});

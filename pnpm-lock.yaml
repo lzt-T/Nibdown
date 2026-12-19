@@ -66,8 +66,8 @@ importers:
         specifier: ^3.7.3
         version: 3.7.3
       zt-react-milkdown:
-        specifier: ^0.1.44
-        version: 0.1.44(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(unified@11.0.5)
+        specifier: ^0.1.45
+        version: 0.1.45(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(unified@11.0.5)
       zustand:
         specifier: ^5.0.8
         version: 5.1.0(@types/react@18.3.33)(react@18.3.1)
@@ -2922,8 +2922,8 @@ packages:
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
-  zt-react-milkdown@0.1.44:
-    resolution: {integrity: sha512-agEJu+WxvUgAKBzoR0372+OQDtsVd6uO75H+8xsO1IA8wTCKJai5PtppIKeXLKt+wuafPCG4zvjjnSapQGErew==}
+  zt-react-milkdown@0.1.45:
+    resolution: {integrity: sha512-tDYQ2lxv/CYVsneUyjyPTXnyg7xNdigEKf6xzFCY1bQSTc2Ph2lOe3KCKuqgL11DXLWkmnrv/qedDoQfg8tMGw==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -6427,7 +6427,7 @@ snapshots:
 
   yallist@3.1.1: {}
 
-  zt-react-milkdown@0.1.44(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(unified@11.0.5):
+  zt-react-milkdown@0.1.45(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(@types/react-dom@18.3.7(@types/react@18.3.33))(@types/react@18.3.33)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(unified@11.0.5):
     dependencies:
       '@milkdown/core': 7.23.0
       '@milkdown/ctx': 7.23.0

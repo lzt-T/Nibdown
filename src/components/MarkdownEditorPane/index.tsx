@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  memo,
   type MouseEvent as ReactMouseEvent,
   useCallback,
   useEffect,
@@ -10,6 +11,7 @@ import {
 } from 'react';
 import { MilkdownEditor } from 'zt-react-milkdown';
 import 'zt-react-milkdown/style.css';
+import '@/styles/editor-overrides.css';
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
 import {
@@ -72,8 +74,8 @@ interface MarkdownEditorPaneProps {
   onRecentInput?: () => void;
 }
 
-/** 集成 `zt-react-milkdown` 的所见即所得编辑面板 */
-export const MarkdownEditorPane = forwardRef<
+/** 集成 `zt-react-milkdown` 的所见即所得编辑面板（memo 隔离外壳无关重渲染） */
+const MarkdownEditorPaneBase = forwardRef<
   EditorNavigationHandle,
   MarkdownEditorPaneProps
 >(function MarkdownEditorPane(
@@ -752,3 +754,6 @@ export const MarkdownEditorPane = forwardRef<
     </div>
   );
 });
+
+export const MarkdownEditorPane = memo(MarkdownEditorPaneBase);
+MarkdownEditorPane.displayName = 'MarkdownEditorPane';

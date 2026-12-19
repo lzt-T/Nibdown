@@ -5,14 +5,23 @@ import react from '@vitejs/plugin-react';
 import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
 
-/** 构建期展开 CSS `@layer`，兼容 macOS 11 / iOS 14 WebKit */
+/** 构建期按模块单次展开 CSS `@layer`（跳过无 `@layer` 的第三方样式），兼容 macOS 11 / iOS 14 WebKit */
 function flattenCssLayersPlugin(): Plugin {
+  const processor = postcss([postcssCascadeLayers()]);
   return {
     name: 'flatten-css-layers',
     apply: 'build',
-    enforce: 'post',
+    enforce: 'pre',
+    async transform(code, id) {
+      const cleanId = id.split('?', 1)[0];
+      if (!cleanId.endsWith('.css') || !code.includes('@layer')) {
+        return null;
+      }
+      const result = await processor.process(code, { from: id });
+      return { code: result.css, map: null };
+    },
     async generateBundle(_options, bundle) {
-      const processor = postcss([postcssCascadeLayers()]);
+      // 兜底检查最终产物：正常情况下含 @layer 的源码样式已在 transform 阶段单次展平
       for (const output of Object.values(bundle)) {
         if (output.type !== 'asset' || !output.fileName.endsWith('.css')) {
           continue;
@@ -22,6 +31,9 @@ function flattenCssLayersPlugin(): Plugin {
             ? output.source
             : new TextDecoder().decode(output.source);
         if (!rawSource.includes('@layer')) continue;
+        this.warn(
+          `[flatten-css-layers] ${output.fileName} 仍包含残留 @layer，执行兜底展平`,
+        );
         const result = await processor.process(rawSource, { from: undefined });
         output.source = result.css;
       }

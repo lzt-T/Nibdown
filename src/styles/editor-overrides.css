@@ -1,0 +1,56 @@
+/* 独立于 theme.css 的未分层编辑器覆写样式，紧跟 zt-react-milkdown/style.css 导入，避免被 flattenCssLayersPlugin 二次加权。
+   按 zt-react-milkdown@0.1.45 实测权重配置：.zt-md / .zt-md-body / .zt-md-editor 含 3 层 :not(#\#)，
+   .zt-md-light / .zt-md-dark 已降至 1 层 :not(#\#)。 */
+.nb-editor-canvas .zt-md:not(#\#):not(#\#):not(#\#) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.nb-editor-canvas .zt-md-body:not(#\#):not(#\#):not(#\#) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.nb-editor-canvas .zt-md-editor:not(#\#):not(#\#):not(#\#) {
+  flex: 1 0 auto;
+  padding-bottom: 4.5rem;
+}
+
+@media (width <= 767px) {
+  .nb-editor-canvas .zt-md-editor:not(#\#):not(#\#):not(#\#) {
+    padding-bottom: 3rem;
+  }
+}
+
+.nb-editor-canvas .zt-md.zt-md-light:not(#\#) {
+  --zt-bg: var(--nb-bg-sheet);
+  --zt-surface: transparent;
+  --zt-elevated: #f3f6fa;
+  --zt-popover: var(--nb-bg-elevated);
+  --zt-hover: var(--nb-bg-hover);
+  --zt-active: var(--nb-bg-active);
+  --zt-fg: var(--nb-text-primary);
+  --zt-muted: var(--nb-text-muted);
+  --zt-border: var(--nb-border-subtle);
+  --zt-border-strong: var(--nb-border-strong);
+  --zt-accent: var(--nb-accent);
+}
+
+.nb-editor-canvas .zt-md.zt-md-dark:not(#\#) {
+  --zt-bg: var(--nb-bg-sheet);
+  --zt-surface: transparent;
+  --zt-elevated: #1c2432;
+  --zt-popover: var(--nb-bg-elevated);
+  --zt-hover: var(--nb-bg-hover);
+  --zt-active: var(--nb-bg-active);
+  --zt-fg: var(--nb-text-primary);
+  --zt-muted: var(--nb-text-secondary);
+  --zt-border: var(--nb-border-subtle);
+  --zt-border-strong: var(--nb-border-strong);
+  --zt-accent: var(--nb-accent);
+}

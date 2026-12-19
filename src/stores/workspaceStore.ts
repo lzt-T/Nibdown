@@ -8,6 +8,7 @@ interface WorkspaceState {
   sidebarOpen: boolean;
   sidebarTab: SidebarTab;
   mobileDrawerOpen: boolean;
+  mobileTabSwitcherOpen: boolean;
   loading: boolean;
   setEnvironment: (isMobile: boolean) => void;
   setWorkspace: (rootPath: string | null, tree: WorkspaceNode[]) => void;
@@ -17,6 +18,7 @@ interface WorkspaceState {
   toggleSidebar: () => void;
   toggleOutlinePanel: () => void;
   setMobileDrawerOpen: (open: boolean) => void;
+  setMobileTabSwitcherOpen: (open: boolean) => void;
   setLoading: (loading: boolean) => void;
 }
 
@@ -28,6 +30,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   sidebarOpen: true,
   sidebarTab: 'files',
   mobileDrawerOpen: false,
+  mobileTabSwitcherOpen: false,
   loading: false,
 
   setEnvironment(isMobile) {
@@ -67,6 +70,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
 
   setMobileDrawerOpen(mobileDrawerOpen) {
     set({ mobileDrawerOpen });
+  },
+
+  setMobileTabSwitcherOpen(mobileTabSwitcherOpen) {
+    set({ mobileTabSwitcherOpen });
   },
 
   setLoading(loading) {
