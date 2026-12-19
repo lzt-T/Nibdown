@@ -1,11 +1,16 @@
-import type { ComponentProps } from 'react';
+import {
+  forwardRef,
+  type ComponentProps,
+  type ComponentPropsWithoutRef,
+  type ComponentRef,
+} from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
 
 /** 侧边抽屉方向样式映射 */
 const sheetVariants = cva(
-  'fixed z-40 flex flex-col bg-surface text-foreground shadow-paper-md outline-none transition ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-250',
+  'fixed z-40 flex flex-col bg-tray text-foreground shadow-glaze-md outline-none transition ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-250',
   {
     variants: {
       side: {
@@ -29,14 +34,24 @@ function Sheet(props: ComponentProps<typeof SheetPrimitive.Root>) {
 }
 
 /** 抽屉面板触发器 */
-function SheetTrigger(props: ComponentProps<typeof SheetPrimitive.Trigger>) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
+const SheetTrigger = forwardRef<
+  ComponentRef<typeof SheetPrimitive.Trigger>,
+  ComponentPropsWithoutRef<typeof SheetPrimitive.Trigger>
+>(function SheetTrigger(props, ref) {
+  return (
+    <SheetPrimitive.Trigger ref={ref} data-slot="sheet-trigger" {...props} />
+  );
+});
 
 /** 抽屉面板关闭触发器 */
-function SheetClose(props: ComponentProps<typeof SheetPrimitive.Close>) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
-}
+const SheetClose = forwardRef<
+  ComponentRef<typeof SheetPrimitive.Close>,
+  ComponentPropsWithoutRef<typeof SheetPrimitive.Close>
+>(function SheetClose(props, ref) {
+  return (
+    <SheetPrimitive.Close ref={ref} data-slot="sheet-close" {...props} />
+  );
+});
 
 /** 抽屉面板传送门 */
 function SheetPortal(props: ComponentProps<typeof SheetPrimitive.Portal>) {
@@ -44,37 +59,37 @@ function SheetPortal(props: ComponentProps<typeof SheetPrimitive.Portal>) {
 }
 
 /** 抽屉遮罩层 */
-function SheetOverlay({
-  className,
-  ...props
-}: ComponentProps<typeof SheetPrimitive.Overlay>) {
+const SheetOverlay = forwardRef<
+  ComponentRef<typeof SheetPrimitive.Overlay>,
+  ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
+>(function SheetOverlay({ className, ...props }, ref) {
   return (
     <SheetPrimitive.Overlay
+      ref={ref}
       data-slot="sheet-overlay"
       className={cn(
-        'fixed inset-0 z-40 bg-[rgba(0,0,0,0.36)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+        'fixed inset-0 z-40 bg-[rgba(15,23,42,0.34)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
       {...props}
     />
   );
-}
+});
 
 interface SheetContentProps
-  extends ComponentProps<typeof SheetPrimitive.Content>,
+  extends ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
 
 /** 抽屉滑出内容容器 */
-function SheetContent({
-  side = 'left',
-  className,
-  children,
-  ...props
-}: SheetContentProps) {
+const SheetContent = forwardRef<
+  ComponentRef<typeof SheetPrimitive.Content>,
+  SheetContentProps
+>(function SheetContent({ side = 'left', className, children, ...props }, ref) {
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content
+        ref={ref}
         data-slot="sheet-content"
         className={cn(sheetVariants({ side }), className)}
         {...props}
@@ -83,35 +98,37 @@ function SheetContent({
       </SheetPrimitive.Content>
     </SheetPortal>
   );
-}
+});
 
 /** 抽屉标题 */
-function SheetTitle({
-  className,
-  ...props
-}: ComponentProps<typeof SheetPrimitive.Title>) {
+const SheetTitle = forwardRef<
+  ComponentRef<typeof SheetPrimitive.Title>,
+  ComponentPropsWithoutRef<typeof SheetPrimitive.Title>
+>(function SheetTitle({ className, ...props }, ref) {
   return (
     <SheetPrimitive.Title
+      ref={ref}
       data-slot="sheet-title"
       className={cn('m-0 text-xs font-semibold text-muted-foreground', className)}
       {...props}
     />
   );
-}
+});
 
 /** 抽屉无障碍描述 */
-function SheetDescription({
-  className,
-  ...props
-}: ComponentProps<typeof SheetPrimitive.Description>) {
+const SheetDescription = forwardRef<
+  ComponentRef<typeof SheetPrimitive.Description>,
+  ComponentPropsWithoutRef<typeof SheetPrimitive.Description>
+>(function SheetDescription({ className, ...props }, ref) {
   return (
     <SheetPrimitive.Description
+      ref={ref}
       data-slot="sheet-description"
       className={cn('m-0 text-xs text-text-muted', className)}
       {...props}
     />
   );
-}
+});
 
 export {
   Sheet,

@@ -10,6 +10,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
+import { BrandMark } from '@/components/BrandMark';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -121,16 +122,16 @@ function TreeNodeRow({
         <ContextMenuTrigger asChild>
           <div
             className={cn(
-              'group flex w-full items-center justify-between gap-1 rounded-sm py-1 pr-1.5 text-[13px] transition-colors',
+              'group flex w-full items-center justify-between gap-1 rounded-sm py-1.5 pr-1.5 text-[13px] transition-colors',
               isActive
                 ? 'bg-accent-soft font-medium text-accent-brand'
                 : 'text-muted-foreground hover:bg-hover hover:text-foreground',
             )}
-            style={{ paddingLeft: `${8 + depth * 14}px` }}
+            style={{ paddingLeft: `${10 + depth * 14}px` }}
           >
             <button
               type="button"
-              className="flex min-w-0 flex-1 items-center gap-1.5 border-none bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-w-0 flex-1 items-center gap-1.5 border-none bg-transparent p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               onClick={() => {
                 if (node.isDir) {
                   setExpanded((prev) => !prev);
@@ -160,7 +161,7 @@ function TreeNodeRow({
                   type="button"
                   aria-label={i18n.moreActions}
                   title={i18n.moreActions}
-                  className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-[4px] border-none bg-transparent text-text-muted opacity-0 outline-none transition-[opacity,background-color,color] duration-150 hover:bg-active hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
+                  className="inline-flex size-[22px] shrink-0 items-center justify-center rounded-[6px] border-none bg-transparent text-text-muted opacity-0 outline-none transition-[opacity,background-color,color] duration-150 hover:bg-active hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/40 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <MoreHorizontal className="size-3.5" />
@@ -219,7 +220,7 @@ function TreeNodeRow({
   );
 }
 
-/** 桌面端可折叠工作区侧边栏（含右键/更多菜单目录树与最近历史） */
+/** 桌面端可折叠工作区托盘侧边栏（柔和天蓝选中胶囊，无虚设搜索框） */
 export function SidebarTree({
   collapsed,
   workspaceRoot,
@@ -241,13 +242,20 @@ export function SidebarTree({
   return (
     <aside
       className={cn(
-        'flex w-[260px] shrink-0 flex-col border-r border-border bg-surface transition-[margin-left,opacity] duration-200 ease-out',
-        collapsed && 'pointer-events-none -ml-[260px] opacity-0',
+        'flex w-[256px] shrink-0 flex-col bg-tray transition-[margin-left,opacity] duration-200 ease-out',
+        collapsed && 'pointer-events-none -ml-[256px] opacity-0',
       )}
     >
-      <div className="flex items-center justify-between gap-1.5 px-3 pt-2.5 pb-2">
+      <div className="flex select-none items-center gap-2 px-4 pt-4 pb-2.5">
+        <BrandMark className="size-5 shrink-0" />
+        <span className="text-[14px] font-semibold tracking-tight text-foreground">
+          {i18n.appName}
+        </span>
+      </div>
+
+      <div className="mx-2.5 flex items-center justify-between gap-1.5 border-b border-border/70 px-1.5 pt-1 pb-2">
         <span
-          className="truncate text-xs font-semibold text-muted-foreground"
+          className="truncate text-xs font-medium text-text-muted"
           title={workspaceRoot || undefined}
         >
           {rootName}
@@ -285,33 +293,35 @@ export function SidebarTree({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 pt-1 pb-4">
+      <div className="flex-1 overflow-y-auto px-2.5 pt-2 pb-4">
         {workspaceRoot ? (
-          fileTree.map((node) => (
-            <TreeNodeRow
-              key={node.path}
-              node={node}
-              depth={0}
-              activeDocPath={activeDocPath}
-              onSelectFile={onSelectFile}
-              onCreateFile={onCreateFile}
-              onCreateFolder={onCreateFolder}
-              onRenameEntry={onRenameEntry}
-              onDeleteEntry={onDeleteEntry}
-            />
-          ))
+          <div className="flex flex-col gap-0.5">
+            {fileTree.map((node) => (
+              <TreeNodeRow
+                key={node.path}
+                node={node}
+                depth={0}
+                activeDocPath={activeDocPath}
+                onSelectFile={onSelectFile}
+                onCreateFile={onCreateFile}
+                onCreateFolder={onCreateFolder}
+                onRenameEntry={onRenameEntry}
+                onDeleteEntry={onDeleteEntry}
+              />
+            ))}
+          </div>
         ) : (
-          <div className="mt-3 px-1">
+          <div className="mt-1 flex flex-col gap-0.5 px-0.5">
             {recentWorkspaces.length > 0 && (
               <>
-                <div className="px-2 pt-1.5 pb-1 text-[11.5px] font-semibold text-text-muted">
+                <div className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
                   {i18n.recentWorkspaces}
                 </div>
                 {recentWorkspaces.map((item) => (
                   <button
                     key={item.path}
                     type="button"
-                    className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
                     onClick={() => onSelectRecentWorkspace(item.path)}
                     title={item.path}
                   >
@@ -324,14 +334,14 @@ export function SidebarTree({
 
             {recentFiles.length > 0 && (
               <>
-                <div className="mt-2 px-2 pt-1.5 pb-1 text-[11.5px] font-semibold text-text-muted">
+                <div className="mt-2 px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-text-muted">
                   {i18n.recentFiles}
                 </div>
                 {recentFiles.map((item) => (
                   <button
                     key={item.path}
                     type="button"
-                    className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
                     onClick={() => onSelectFile(item.path)}
                     title={item.path}
                   >

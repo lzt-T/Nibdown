@@ -10,8 +10,13 @@ export interface I18nMessages {
   newNote: string;
   newFolder: string;
   save: string;
+  saveNow: string;
+  saving: string;
   saved: string;
   unsaved: string;
+  saveFailed: string;
+  retrySave: string;
+  autoSave: string;
   readOnlyBadge: string;
   modeWysiwyg: string;
   modeSource: string;
@@ -70,8 +75,13 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     newNote: '新建笔记',
     newFolder: '新建文件夹',
     save: '保存',
+    saveNow: '立即保存',
+    saving: '保存中...',
     saved: '已保存',
     unsaved: '未保存',
+    saveFailed: '保存失败',
+    retrySave: '重试',
+    autoSave: '自动保存',
     readOnlyBadge: '只读',
     modeWysiwyg: '阅读写作',
     modeSource: '源码',
@@ -88,7 +98,7 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     mobileNotesTitle: '我的笔记',
     emptyWorkspaceTitle: '开始写作',
     emptyWorkspaceDesc: '打开本地文件夹作为工作区，或直接新建一篇 Markdown 笔记。',
-    emptyDocumentTitle: '纸墨之间，专注落笔',
+    emptyDocumentTitle: '轻盈落笔，专注所思',
     emptyDocumentDesc: '从左侧选择一篇笔记，或点击上方新建与打开文件。',
     recentWorkspaces: '最近工作区',
     recentFiles: '最近文件',
@@ -128,8 +138,13 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     newNote: 'New Note',
     newFolder: 'New Folder',
     save: 'Save',
+    saveNow: 'Save Now',
+    saving: 'Saving...',
     saved: 'Saved',
     unsaved: 'Unsaved',
+    saveFailed: 'Save Failed',
+    retrySave: 'Retry',
+    autoSave: 'Auto-save',
     readOnlyBadge: 'Read Only',
     modeWysiwyg: 'Rich Text',
     modeSource: 'Source',

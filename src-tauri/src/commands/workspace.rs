@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -173,6 +173,51 @@ pub fn filter_existing_paths(paths: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// 取出待打开的外部启动文档路径（冷启动命令行参数或系统打开文件事件）
+#[tauri::command]
+pub fn take_pending_open_file(state: State<'_, AppState>) -> AppResult<Option<String>> {
+    let pending = state.take_pending_open_file()?;
+    Ok(pending.map(|p| to_clean_path_string(&p)))
+}
+
+/// 从命令行参数列表（调用方应跳过 `argv[0]`）中提取第一个存在的 Markdown 文档路径
+pub fn extract_markdown_path_from_args<I, S>(args: I, cwd: Option<&Path>) -> Option<PathBuf>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    for raw in args {
+        let trimmed = raw.as_ref().trim().trim_matches('"');
+        if trimmed.is_empty() || trimmed.starts_with('-') {
+            continue;
+        }
+        let path = PathBuf::from(trimmed);
+        let candidate = if path.is_absolute() {
+            path
+        } else if let Some(base) = cwd {
+            base.join(path)
+        } else {
+            path
+        };
+        if !candidate.is_file() {
+            continue;
+        }
+        let is_markdown = candidate
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown")
+            });
+        if !is_markdown {
+            continue;
+        }
+        if let Ok(canonical) = std::fs::canonicalize(&candidate) {
+            return Some(canonical);
+        }
+    }
+    None
+}
+
 fn resolve_mobile_notes_base(app: &AppHandle) -> AppResult<PathBuf> {
     #[cfg(target_os = "ios")]
     let base = app
@@ -186,4 +231,47 @@ fn resolve_mobile_notes_base(app: &AppHandle) -> AppResult<PathBuf> {
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
     Ok(base.join("notes"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    #[test]
+    fn extracts_markdown_path_from_args_skipping_flags_and_non_markdown() {
+        let dir = TempDir::new().unwrap();
+        let txt_file = dir.path().join("notes.txt");
+        let md_file = dir.path().join("hello.md");
+        let upper_file = dir.path().join("README.MARKDOWN");
+        std::fs::write(&txt_file, "plain").unwrap();
+        std::fs::write(&md_file, "# hello").unwrap();
+        std::fs::write(&upper_file, "# readme").unwrap();
+
+        let missing = dir.path().join("missing.md");
+        let picked = extract_markdown_path_from_args(
+            [
+                "--debug".to_string(),
+                "-psn_0_12345".to_string(),
+                txt_file.display().to_string(),
+                missing.display().to_string(),
+                format!("\"{}\"", md_file.display()),
+            ],
+            None,
+        );
+        assert_eq!(picked, Some(std::fs::canonicalize(&md_file).unwrap()));
+
+        let relative_picked =
+            extract_markdown_path_from_args(["README.MARKDOWN"], Some(dir.path()));
+        assert_eq!(
+            relative_picked,
+            Some(std::fs::canonicalize(&upper_file).unwrap())
+        );
+
+        let none_picked = extract_markdown_path_from_args(
+            ["--flag", txt_file.to_str().unwrap()],
+            Some(dir.path()),
+        );
+        assert!(none_picked.is_none());
+    }
 }

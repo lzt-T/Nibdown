@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="224" fill="#2F5E4E"/>
-  <path d="M512 192L728 536L576 768H448L296 536L512 192Z" fill="#FAF9F6"/>
-  <rect x="492" y="192" width="40" height="310" fill="#2F5E4E"/>
-  <circle cx="512" cy="512" r="52" fill="#2F5E4E"/>
-  <rect x="416" y="796" width="192" height="44" rx="22" fill="#FAF9F6" opacity="0.9"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="nb-bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#E8EFF8" />
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="1014" height="1014" rx="220" fill="url(#nb-bg)" stroke="#0F172A" stroke-opacity="0.08" stroke-width="10" />
+  <path
+    d="M195 232 H333 L607 620 V308 Q607 254 549 254 V232 H709 V254 Q651 254 651 308 V792 H613 L297 344 V716 Q297 770 355 770 V792 H195 V770 Q253 770 253 716 V308 Q253 254 195 254 Z"
+    fill="#111827"
+  />
+  <rect x="781" y="228" width="48" height="568" rx="24" fill="#2563EB" />
 </svg>

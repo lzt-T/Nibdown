@@ -165,4 +165,8 @@ export const tauriStorageAdapter: StorageAdapter = {
   filterExistingPaths(paths) {
     return invokeSafe<string[]>('filter_existing_paths', { paths });
   },
+
+  takePendingOpenFile() {
+    return invokeSafe<string | null>('take_pending_open_file');
+  },
 };

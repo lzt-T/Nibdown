@@ -8,6 +8,7 @@ describe('documentStore & preferencesStore', () => {
     useDocumentStore.getState().clearDocument();
     usePreferencesStore.getState().setTheme('system');
     usePreferencesStore.getState().setLocale('zh-CN');
+    usePreferencesStore.getState().setAutoSave(true);
   });
 
   it('keeps clean state when toggling between WYSIWYG and source without edits', () => {
@@ -73,8 +74,98 @@ describe('documentStore & preferencesStore', () => {
 
     const persisted = JSON.parse(
       window.localStorage.getItem('nibdown.preferences.v1') || '{}',
-    ) as { theme: string; locale: string };
+    ) as { theme: string; locale: string; autoSave: boolean };
     expect(persisted.theme).toBe('dark');
     expect(persisted.locale).toBe('en-US');
+    expect(persisted.autoSave).toBe(true);
+
+    prefs.setAutoSave(false);
+    expect(usePreferencesStore.getState().autoSave).toBe(false);
+    const updated = JSON.parse(
+      window.localStorage.getItem('nibdown.preferences.v1') || '{}',
+    ) as { autoSave: boolean };
+    expect(updated.autoSave).toBe(false);
+  });
+
+  it('defaults autoSave to true for legacy persisted preferences missing autoSave', async () => {
+    window.localStorage.setItem(
+      'nibdown.preferences.v1',
+      JSON.stringify({
+        theme: 'dark',
+        locale: 'en-US',
+        recentWorkspaces: [],
+        recentFiles: [],
+      }),
+    );
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { usePreferencesStore: reloadedStore } = await import(
+      '@/stores/preferencesStore'
+    );
+    expect(reloadedStore.getState().autoSave).toBe(true);
+    expect(reloadedStore.getState().theme).toBe('dark');
+    expect(reloadedStore.getState().locale).toBe('en-US');
+  });
+
+  it('handles race-safe markSaved, session guards, and error status reset', () => {
+    const store = useDocumentStore.getState();
+    store.openDocument({
+      path: 'D:/Notes/a.md',
+      name: 'a.md',
+      parentDir: 'D:/Notes',
+      content: 'v0',
+      readOnly: false,
+    });
+    const sessionA = useDocumentStore.getState().docSessionKey;
+
+    useDocumentStore.getState().updateContent('v1');
+    useDocumentStore.getState().setSaveStatus('saving');
+    // 异步保存 v1 期间用户继续输入 v2
+    useDocumentStore.getState().updateContent('v2');
+    useDocumentStore.getState().markSaved('v1', undefined, {
+      expectedSessionKey: sessionA,
+      expectedPath: 'D:/Notes/a.md',
+    });
+
+    const afterStaleSave = useDocumentStore.getState();
+    expect(afterStaleSave.currentMarkdown).toBe('v2');
+    expect(afterStaleSave.savedMarkdown).toBe('v1');
+    expect(afterStaleSave.isDirty).toBe(true);
+    expect(afterStaleSave.saveStatus).toBe('idle');
+
+    // 错误态下继续编辑应复位为 idle 并清空错误信息
+    useDocumentStore.getState().setSaveStatus('error', 'disk full');
+    expect(useDocumentStore.getState().saveStatus).toBe('error');
+    useDocumentStore.getState().updateContent('v3');
+    expect(useDocumentStore.getState().saveStatus).toBe('idle');
+    expect(useDocumentStore.getState().saveError).toBeNull();
+
+    // 切换文档后旧会话的 markSaved 回调必须被忽略
+    useDocumentStore.getState().openDocument({
+      path: 'D:/Notes/b.md',
+      name: 'b.md',
+      parentDir: 'D:/Notes',
+      content: 'doc-b',
+      readOnly: false,
+    });
+    useDocumentStore.getState().updateContent('doc-b edited');
+    useDocumentStore.getState().markSaved('v3', undefined, {
+      expectedSessionKey: sessionA,
+      expectedPath: 'D:/Notes/a.md',
+    });
+
+    const docB = useDocumentStore.getState();
+    expect(docB.currentMarkdown).toBe('doc-b edited');
+    expect(docB.savedMarkdown).toBe('doc-b');
+    expect(docB.isDirty).toBe(true);
+    expect(docB.saveStatus).toBe('idle');
+
+    // 匹配路径与会话且内容一致时转为 saved
+    useDocumentStore.getState().markSaved('doc-b edited', undefined, {
+      expectedSessionKey: docB.docSessionKey,
+      expectedPath: 'D:/Notes/b.md',
+    });
+    expect(useDocumentStore.getState().isDirty).toBe(false);
+    expect(useDocumentStore.getState().saveStatus).toBe('saved');
   });
 });

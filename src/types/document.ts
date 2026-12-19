@@ -10,6 +10,9 @@ export interface DocumentPayload {
 /** 当前编辑器模式 */
 export type EditorMode = 'wysiwyg' | 'source';
 
+/** 文档保存状态 */
+export type DocumentSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
 /** 本地图片落盘返回值 */
 export interface SavedImageAsset {
   relativePath: string;

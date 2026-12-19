@@ -130,14 +130,14 @@ export function MobileDrawer({
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2 pt-1 pb-4">
+        <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-4">
           {flatFiles.map((node) => {
             const isActive = activeDocPath === node.path;
             return (
               <div
                 key={node.path}
                 className={cn(
-                  'flex w-full items-center gap-1 rounded-sm px-2 py-1 text-[13px] transition-colors',
+                  'flex w-full items-center gap-1 rounded-sm px-2.5 py-1 text-[13px] transition-colors',
                   isActive
                     ? 'bg-accent-soft font-medium text-accent-brand'
                     : 'text-muted-foreground hover:bg-hover hover:text-foreground',
@@ -145,7 +145,7 @@ export function MobileDrawer({
               >
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   onClick={() => {
                     onClose();
                     onSelectFile(node.path);

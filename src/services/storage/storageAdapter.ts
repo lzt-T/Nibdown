@@ -34,4 +34,5 @@ export interface StorageAdapter {
   importExternalMarkdown(): Promise<DocumentPayload | null>;
   exportMarkdownToSystem(suggestedName: string, content: string): Promise<boolean>;
   filterExistingPaths(paths: string[]): Promise<string[]>;
+  takePendingOpenFile(): Promise<string | null>;
 }

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="nb-sheet" x1="144" y1="64" x2="880" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCFDFE" />
+      <stop offset="100%" stop-color="#EAF0F9" />
+    </linearGradient>
+    <linearGradient id="nb-flap" x1="656" y1="288" x2="824" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF4FC" />
+      <stop offset="100%" stop-color="#D4E0F1" />
+    </linearGradient>
+    <linearGradient id="nb-fold-shadow" x1="768" y1="176" x2="716" y2="296" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="nb-sheet-clip">
+      <path d="M212 64 H656 L880 288 V892 A68 68 0 0 1 812 960 H212 A68 68 0 0 1 144 892 V132 A68 68 0 0 1 212 64 Z" />
+    </clipPath>
+  </defs>
+  <path
+    d="M212 64 H656 L880 288 V892 A68 68 0 0 1 812 960 H212 A68 68 0 0 1 144 892 V132 A68 68 0 0 1 212 64 Z"
+    fill="url(#nb-sheet)"
+    stroke="#0F172A"
+    stroke-opacity="0.13"
+    stroke-width="12"
+    stroke-linejoin="round"
+  />
+  <g clip-path="url(#nb-sheet-clip)">
+    <polygon points="656,288 880,288 880,336 624,288" fill="url(#nb-fold-shadow)" />
+  </g>
+  <path
+    d="M656 64 V224 A64 64 0 0 0 720 288 H880 Z"
+    fill="url(#nb-flap)"
+    stroke="#0F172A"
+    stroke-opacity="0.11"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <g transform="translate(512 540) scale(0.60) translate(-512 -512)">
+    <path
+      d="M195 232 H333 L607 620 V308 Q607 254 549 254 V232 H709 V254 Q651 254 651 308 V792 H613 L297 344 V716 Q297 770 355 770 V792 H195 V770 Q253 770 253 716 V308 Q253 254 195 254 Z"
+      fill="#111827"
+    />
+    <rect x="781" y="228" width="48" height="568" rx="24" fill="#2563EB" />
+  </g>
+</svg>

@@ -7,7 +7,15 @@ Defines persistent theme selection and bilingual localization synchronized betwe
 ## Requirements
 
 ### Requirement: Persistent theme switching across shell and editor
-The system SHALL allow users to switch between `light`, `dark`, and `system` theme modes, persist the choice locally, and synchronize the resolved theme across both the application shell and the editor.
+The system SHALL allow users to switch between `light`, `dark`, and `system` theme modes, persist the choice locally, and synchronize the resolved theme across both the application shell and the editor using the isomorphic Glazed Ceramic Studio tray-and-sheet color system.
+
+#### Scenario: Light theme renders daylight ceramic palette
+- **WHEN** the resolved theme is `light`
+- **THEN** the application shell uses a soft mist-blue-grey outer tray (`#EEF2F7`), a lifted porcelain-white writing sheet (`#FCFDFE`), deep ink typography (`#111827`), and clear cobalt (`#2563EB`) strictly for primary actions, active document capsules, unsaved indicators, and focus rings
+
+#### Scenario: Dark theme preserves isomorphic tray-and-sheet hierarchy
+- **WHEN** the resolved theme is `dark`
+- **THEN** the application shell keeps the same tray-and-sheet depth relationship using a deep slate tray (`#0D1117`), a lifted glazed slate sheet (`#151B25`), frost-white typography (`#F1F5F9`), and ice cobalt (`#60A5FA`) as the single primary accent, without reverting to pure-black harsh borders or legacy warm-paper/pine-green tones
 
 #### Scenario: Select theme mode explicitly from menu
 - **WHEN** the user opens the theme menu on desktop or inside the mobile overflow menu

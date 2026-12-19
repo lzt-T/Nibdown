@@ -12,6 +12,7 @@ const MAX_RECENT_ITEMS = 8;
 interface PersistedPreferences {
   theme: ThemePreference;
   locale: AppLocale;
+  autoSave: boolean;
   recentWorkspaces: RecentItem[];
   recentFiles: RecentItem[];
 }
@@ -21,6 +22,7 @@ interface PreferencesState extends PersistedPreferences {
   setTheme: (theme: ThemePreference) => void;
   setResolvedTheme: (resolved: ResolvedTheme) => void;
   setLocale: (locale: AppLocale) => void;
+  setAutoSave: (autoSave: boolean) => void;
   recordRecentWorkspace: (path: string) => void;
   recordRecentFile: (path: string) => void;
   pruneRecentPaths: (existingPaths: Set<string>) => void;
@@ -34,6 +36,7 @@ function loadPersistedPreferences(): PersistedPreferences {
   const fallback: PersistedPreferences = {
     theme: 'system',
     locale: 'zh-CN',
+    autoSave: true,
     recentWorkspaces: [],
     recentFiles: [],
   };
@@ -52,6 +55,8 @@ function loadPersistedPreferences(): PersistedPreferences {
         parsed.locale === 'zh-CN' || parsed.locale === 'en-US'
           ? parsed.locale
           : 'zh-CN',
+      // 缺失或非布尔值时默认开启自动保存，兼容旧版偏好数据结构
+      autoSave: typeof parsed.autoSave === 'boolean' ? parsed.autoSave : true,
       recentWorkspaces: Array.isArray(parsed.recentWorkspaces)
         ? parsed.recentWorkspaces
         : [],
@@ -94,7 +99,7 @@ function upsertRecentList(list: RecentItem[], targetPath: string): RecentItem[] 
 
 const initial = loadPersistedPreferences();
 
-/** 全局主题、语言与最近打开记录 Store */
+/** 全局主题、语言、自动保存偏好与最近打开记录 Store */
 export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   ...initial,
   resolvedTheme: resolveInitialTheme(initial.theme),
@@ -106,6 +111,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     persistPreferences({
       theme,
       locale: state.locale,
+      autoSave: state.autoSave,
       recentWorkspaces: state.recentWorkspaces,
       recentFiles: state.recentFiles,
     });
@@ -121,6 +127,19 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     persistPreferences({
       theme: state.theme,
       locale,
+      autoSave: state.autoSave,
+      recentWorkspaces: state.recentWorkspaces,
+      recentFiles: state.recentFiles,
+    });
+  },
+
+  setAutoSave(autoSave) {
+    set({ autoSave });
+    const state = get();
+    persistPreferences({
+      theme: state.theme,
+      locale: state.locale,
+      autoSave,
       recentWorkspaces: state.recentWorkspaces,
       recentFiles: state.recentFiles,
     });
@@ -133,6 +152,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     persistPreferences({
       theme: state.theme,
       locale: state.locale,
+      autoSave: state.autoSave,
       recentWorkspaces: next,
       recentFiles: state.recentFiles,
     });
@@ -145,6 +165,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     persistPreferences({
       theme: state.theme,
       locale: state.locale,
+      autoSave: state.autoSave,
       recentWorkspaces: state.recentWorkspaces,
       recentFiles: next,
     });
@@ -162,6 +183,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     persistPreferences({
       theme: state.theme,
       locale: state.locale,
+      autoSave: state.autoSave,
       recentWorkspaces,
       recentFiles,
     });

@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T12:56:00+08:00",
+  "title": "Design System: Nibdown",
+  "extensions": {
+    "colorMeta": {
+      "cobalt-primary": {
+        "role": "primary",
+        "displayName": "Clear Cobalt",
+        "canonical": "#2563eb",
+        "tonalRamp": ["#0f2557", "#173784", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "cobalt-hover": {
+        "role": "primary",
+        "displayName": "Deep Cobalt Hover",
+        "canonical": "#1d4ed8",
+        "tonalRamp": ["#0c1f4a", "#142f72", "#1a3b96", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "cobalt-soft": {
+        "role": "primary",
+        "displayName": "Soft Sky Capsule",
+        "canonical": "#e0ecff",
+        "tonalRamp": ["#1e3a5f", "#264d80", "#3b6eb5", "#6095d8", "#93bdf0", "#c2dcfa", "#e0ecff", "#f3f7ff"]
+      },
+      "mist-tray": {
+        "role": "neutral",
+        "displayName": "Mist Tray",
+        "canonical": "#eef2f7",
+        "tonalRamp": ["#1a2230", "#2f3b4f", "#4b5a72", "#6c7c96", "#96a4b8", "#c2cddb", "#eef2f7", "#f8fafc"]
+      },
+      "porcelain-sheet": {
+        "role": "neutral",
+        "displayName": "Porcelain Sheet",
+        "canonical": "#fcfdfe",
+        "tonalRamp": ["#1b222c", "#323d4c", "#526073", "#778599", "#a3aebf", "#cfd7e2", "#eef2f7", "#fcfdfe"]
+      },
+      "surface-mist": {
+        "role": "neutral",
+        "displayName": "Surface Mist",
+        "canonical": "#f1f5f9",
+        "tonalRamp": ["#19212c", "#2d3847", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9"]
+      },
+      "pure-elevated": {
+        "role": "neutral",
+        "displayName": "Pure Elevated",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#1c1e22", "#373c44", "#58606d", "#7e8796", "#a8b0bd", "#cfd4dd", "#eceef2", "#ffffff"]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Ink Charcoal",
+        "canonical": "#111827",
+        "tonalRamp": ["#0b0f19", "#111827", "#1f2937", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#f3f4f6"]
+      },
+      "slate-secondary": {
+        "role": "neutral",
+        "displayName": "Cool Slate",
+        "canonical": "#4b5563",
+        "tonalRamp": ["#161a20", "#272d36", "#3a424e", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db", "#f3f4f6"]
+      },
+      "muted-mist": {
+        "role": "neutral",
+        "displayName": "Soft Mist Muted",
+        "canonical": "#6b7280",
+        "tonalRamp": ["#1a1e24", "#2e343e", "#464e5b", "#5c6472", "#6b7280", "#9ca3af", "#d1d5db", "#f3f4f6"]
+      },
+      "border-subtle": {
+        "role": "neutral",
+        "displayName": "Ceramic Hairline",
+        "canonical": "rgba(15, 23, 42, 0.08)",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#f1f5f9"]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Control Border",
+        "canonical": "rgba(15, 23, 42, 0.15)",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#f1f5f9"]
+      },
+      "danger-light": {
+        "role": "semantic",
+        "displayName": "Semantic Danger",
+        "canonical": "#dc2626",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#ef4444", "#fca5a5", "#fef2f2"]
+      },
+      "dark-tray": {
+        "role": "neutral",
+        "displayName": "Deep Slate Tray",
+        "canonical": "#0d1117",
+        "tonalRamp": ["#080a0e", "#0d1117", "#161b22", "#21262d", "#30363d", "#484f58", "#8b949e", "#e6edf3"]
+      },
+      "dark-sheet": {
+        "role": "neutral",
+        "displayName": "Glazed Slate Sheet",
+        "canonical": "#151b25",
+        "tonalRamp": ["#0b0e14", "#151b25", "#1c2432", "#283244", "#3b475e", "#5e6d88", "#94a3b8", "#e2e8f0"]
+      },
+      "dark-elevated": {
+        "role": "neutral",
+        "displayName": "Elevated Glaze",
+        "canonical": "#1d2533",
+        "tonalRamp": ["#0d1118", "#161c27", "#1d2533", "#2b3548", "#3f4c64", "#64748b", "#94a3b8", "#e2e8f0"]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Frost White",
+        "canonical": "#f1f5f9",
+        "tonalRamp": ["#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f1f5f9"]
+      },
+      "dark-secondary": {
+        "role": "neutral",
+        "displayName": "Mist Gray",
+        "canonical": "#94a3b8",
+        "tonalRamp": ["#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f8fafc"]
+      },
+      "dark-cobalt": {
+        "role": "primary",
+        "displayName": "Ice Cobalt",
+        "canonical": "#60a5fa",
+        "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "dark-danger": {
+        "role": "semantic",
+        "displayName": "Soft Coral Danger",
+        "canonical": "#f87171",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#dc2626", "#ef4444", "#f87171", "#fecaca", "#fef2f2"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Empty state titles." },
+      "title": { "displayName": "Title", "purpose": "Modal and dialog titles." },
+      "body": { "displayName": "Body", "purpose": "Descriptions, prose, and form values." },
+      "label": { "displayName": "Label", "purpose": "Buttons, navigation items, pills, and menus." },
+      "mono": { "displayName": "Monospace", "purpose": "Raw Markdown source editor, code blocks, and shortcut keycaps." }
+    },
+    "shadows": [
+      { "name": "shadow-sheet", "value": "0 2px 10px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05)", "purpose": "Lifts the desktop porcelain writing sheet softly above the outer mist tray." },
+      { "name": "shadow-glaze-sm", "value": "0 1px 2px rgba(15, 23, 42, 0.06)", "purpose": "Subtle lift for primary/outline buttons, tooltips, and active mode-switcher pill." },
+      { "name": "shadow-glaze-md", "value": "0 8px 24px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04)", "purpose": "Floating menus, modal dialogs, mobile drawer, and queued toasts." }
+    ],
+    "motion": [
+      { "name": "duration-fast", "value": "150ms", "purpose": "Micro-interactions on buttons, inputs, and mode switcher pills." },
+      { "name": "duration-standard", "value": "200ms", "purpose": "Sidebar collapse, tray padding reflow, and theme transitions." },
+      { "name": "ease-out", "value": "cubic-bezier(0, 0, 0.2, 1)", "purpose": "Default easing for drawer and sidebar state transitions." }
+    ],
+    "breakpoints": [
+      { "name": "sidebar-width", "value": "256px" },
+      { "name": "editor-max-width", "value": "820px" },
+      { "name": "mobile-min-width", "value": "360px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary cobalt save and confirm action button.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/></svg><span>保存</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; background: var(--nb-accent, #2563eb); color: var(--primary-foreground, #ffffff); font-size: 12.5px; font-weight: 500; box-shadow: var(--nb-shadow-glaze-sm, 0 1px 2px rgba(15,23,42,0.06)); cursor: pointer; transition: background-color 150ms, transform 150ms; } .ds-btn-primary:hover { background: var(--nb-accent-hover, #1d4ed8); } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--nb-bg-sheet, #fcfdfe), 0 0 0 4px rgba(37,99,235,0.4); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action button with crisp elevated surface and subtle hairline border.",
+      "html": "<button class=\"ds-btn-outline\">新建笔记</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 14px; border: 1px solid var(--nb-border-strong, rgba(15,23,42,0.15)); border-radius: 8px; background: var(--nb-bg-elevated, #ffffff); color: var(--nb-text-primary, #111827); font-size: 12.5px; font-weight: 500; box-shadow: var(--nb-shadow-glaze-sm, 0 1px 2px rgba(15,23,42,0.06)); cursor: pointer; transition: background-color 150ms, transform 150ms; } .ds-btn-outline:hover { background: var(--nb-bg-hover, rgba(15,23,42,0.05)); } .ds-btn-outline:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Ghost Icon Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-chrome icon control used in top bar and sidebar headers.",
+      "html": "<button class=\"ds-btn-ghost\" aria-label=\"切换侧边栏\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/></svg></button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: none; border-radius: 8px; background: transparent; color: var(--nb-text-secondary, #4b5563); cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-btn-ghost:hover { background: var(--nb-bg-hover, rgba(15,23,42,0.05)); color: var(--nb-text-primary, #111827); } .ds-btn-ghost:active { background: var(--nb-bg-active, rgba(15,23,42,0.09)); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Elevated single-line text field for file creation and rename dialogs.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"请输入名称\" />",
+      "css": ".ds-input { width: 240px; height: 36px; padding: 0 12px; border: 1px solid var(--nb-border-strong, rgba(15,23,42,0.15)); border-radius: 8px; background: var(--nb-bg-elevated, #ffffff); color: var(--nb-text-primary, #111827); font-size: 14px; outline: none; transition: border-color 150ms, box-shadow 150ms; } .ds-input::placeholder { color: var(--nb-text-muted, #6b7280); } .ds-input:focus-visible { border-color: var(--nb-accent, #2563eb); box-shadow: 0 0 0 3px rgba(37,99,235,0.2); }"
+    },
+    {
+      "name": "Pill Mode Switcher",
+      "kind": "nav",
+      "refersTo": "mode-switcher-tab-active",
+      "description": "Centered pill-shaped toggle switching between WYSIWYG and raw Markdown source.",
+      "html": "<div class=\"ds-pill-track\"><button class=\"ds-pill-tab ds-pill-active\">阅读写作</button><button class=\"ds-pill-tab\">源码</button></div>",
+      "css": ".ds-pill-track { display: inline-flex; align-items: center; padding: 2px; border-radius: 9999px; border: 1px solid var(--nb-border-subtle, rgba(15,23,42,0.08)); background: var(--nb-segmented-track, #edf1f7); } .ds-pill-tab { padding: 4px 12px; border: 1px solid transparent; border-radius: 9999px; background: transparent; color: var(--nb-text-secondary, #4b5563); font-size: 12px; font-weight: 400; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms; } .ds-pill-tab:hover { color: var(--nb-text-primary, #111827); } .ds-pill-active { border-color: var(--nb-segmented-active-border, rgba(15,23,42,0.06)); background: var(--nb-segmented-active, #ffffff); color: var(--nb-text-primary, #111827); font-weight: 500; box-shadow: var(--nb-shadow-glaze-sm, 0 1px 2px rgba(15,23,42,0.06)); }"
+    },
+    {
+      "name": "Active Sidebar Capsule",
+      "kind": "nav",
+      "refersTo": "sidebar-item-active",
+      "description": "Soft sky-blue rounded capsule highlighting the currently opened note in the tray sidebar.",
+      "html": "<div class=\"ds-tree-active\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><span>Golang.md</span></div>",
+      "css": ".ds-tree-active { display: inline-flex; align-items: center; gap: 6px; width: 210px; padding: 6px 10px; border-radius: 8px; background: var(--nb-accent-soft, #e0ecff); color: var(--nb-accent, #2563eb); font-size: 13px; font-weight: 500; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-accent",
+      "description": "Compact pill badge for read-only or highlighted document states.",
+      "html": "<span class=\"ds-badge\">只读</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; background: var(--nb-accent-soft, #e0ecff); color: var(--nb-accent, #2563eb); font-size: 11px; font-weight: 500; line-height: 1.25; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Glazed Ceramic Studio",
+    "overview": "Nibdown 以北欧与日式当代日用陶瓷器及轻盈桌面空间为灵感，构建「轻盈日常笔记感 + 现代桌面软件精致度」并存的操作型（Operate）写作环境，彻底告别旧版的复古暖黄纸色与深松绿。\n\n桌面端以柔和的淡雾蓝灰外层托盘承托左侧无硬边框工作区导航与右侧微抬的瓷白圆角浮页，将视觉重心自然收拢到文档正文；深色模式完整延续同一套「深岩托盘 + 微抬深釉浮页」的空间关系，保证日夜双主题同样通透耐看。内置 zt-react-milkdown 编辑器通过精确变量映射去除了独立外框与纯黑底块，无缝融入浮页表面。",
+    "keyCharacteristics": [
+      "托盘与浮页空间层次：桌面端淡雾托盘托起带 10px 边距、14px 圆角与微弱冷影的瓷白编辑单页，兼顾文件浏览的轻松感与正文写作的聚焦感。",
+      "双主题一致轻盈：浅色清透洁净、深色温润通透（深岩托盘 + 深釉浮页），绝不退化为生硬死黑控制台。",
+      "清亮钴蓝克制点缀：以清亮钴蓝（浅色）与冰钴蓝（深色）作为唯一主强调色，配合柔和天蓝选中胶囊与圆润药丸控件，精致不刺眼。",
+      "移动端无损适配：窄屏自动收起外层托盘边距与大圆角，编辑区满幅铺开，同时保留统一的色彩、字体与胶囊交互语言。",
+      "低版本 WebView 全兼容：全部壳体色值严格使用 hex / rgba，确保跨五端一致渲染并与 zt-react-milkdown 样式和谐融合。"
+    ],
+    "rules": [
+      { "name": "The Single-Cobalt Rule", "body": "清亮钴蓝/冰钴蓝只出现在主保存操作、当前激活文档胶囊、未保存提示与焦点状态中，不在装饰性图标或大面积底色上滥用。", "section": "colors" },
+      { "name": "The Tray-and-Sheet Pairing Rule", "body": "无论浅色还是深色，外层托盘始终比浮页画布略沉半阶，保证「托盘托起浮页」的视觉舒适度在双主题下完全成立。", "section": "colors" },
+      { "name": "The Content-First Type Rule", "body": "壳体 UI 绝不使用展示型衬线或夸张大号字重，让文档自身的标题层级与排版成为画布绝对视觉焦点。", "section": "typography" },
+      { "name": "The Whisper-Shadow Rule", "body": "浮页与弹层阴影必须极轻、偏冷、弥散自然，绝不允许出现脏灰或高对比黑影破坏纸页的轻盈感。", "section": "elevation" }
+    ],
+    "dos": [
+      "Do 在桌面端保持「淡雾/深岩托盘 + 圆角瓷白/深釉浮页」的标志性空间关系，让界面始终轻盈舒展。",
+      "Do 在移动端窄屏收起外层托盘边距与大圆角，将全部有效宽度还给阅读与写作。",
+      "Do 严格只呈现 Nibdown 已真实具备的功能控件（工作区切换、新建/打开、目录树、最近记录、模式切换、保存、主题与语言）。",
+      "Do 全部主题 Token 使用 hex / rgba 定义，保证最低平台 WebView 兼容及与 zt-react-milkdown 的无缝融合与隔离。",
+      "Do 在 React 18 环境下为所有参与 Radix asChild 的 UI 原语保持 forwardRef 透传，避免菜单/提示锚点断链。"
+    ],
+    "donts": [
+      "Don't 回归或混入旧版被否决的复古暖黄纸色（#faf9f6 / #f3f1ec）或深松绿（#2f5e4e）。",
+      "Don't 在侧边栏或顶栏虚设未实现的假搜索框（如参考视觉稿中的 Search notes...）或其他占位装饰功能。",
+      "Don't 让嵌入编辑器自带的纯黑/白底外框裸露在浮页上形成「卡片套卡片」。",
+      "Don't 将深色模式退化成死板生硬的纯黑 1px 工程控制台，或使用传统直角硬切割分栏、厚重暗阴影与过长阻塞动效。"
+    ]
+  }
+}

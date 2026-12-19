@@ -11,10 +11,11 @@ struct AuthorizedRoots {
     mobile_docs_root: Option<PathBuf>,
 }
 
-/// 全局应用状态：维护自定义协议与文件命令的最小目录授权范围
+/// 全局应用状态：维护自定义协议、文件命令的最小目录授权范围及待打开文档队列
 #[derive(Debug, Default)]
 pub struct AppState {
     roots: RwLock<AuthorizedRoots>,
+    pending_open_file: RwLock<Option<PathBuf>>,
 }
 
 impl AppState {
@@ -78,6 +79,25 @@ impl AppState {
             .read()
             .map_err(|_| AppError::Internal("授权状态锁已损坏".to_string()))?;
         Ok(guard.workspace_root.clone())
+    }
+
+    /// 记录待由前端打开的外部启动文档路径（覆盖旧值）
+    pub fn set_pending_open_file(&self, path: PathBuf) -> AppResult<()> {
+        let mut guard = self
+            .pending_open_file
+            .write()
+            .map_err(|_| AppError::Internal("待打开文档状态锁已损坏".to_string()))?;
+        *guard = Some(path);
+        Ok(())
+    }
+
+    /// 取出并清空当前待打开的外部启动文档路径
+    pub fn take_pending_open_file(&self) -> AppResult<Option<PathBuf>> {
+        let mut guard = self
+            .pending_open_file
+            .write()
+            .map_err(|_| AppError::Internal("待打开文档状态锁已损坏".to_string()))?;
+        Ok(guard.take())
     }
 
     /// 校验目标路径（需已规范化，或由本函数规范化）是否位于任一授权根目录内
@@ -194,5 +214,16 @@ mod tests {
             state.ensure_new_target_authorized(&denied_new),
             Err(AppError::PathNotAuthorized(_))
         ));
+    }
+
+    #[test]
+    fn stores_and_consumes_pending_open_file_once() {
+        let state = AppState::new();
+        assert!(state.take_pending_open_file().unwrap().is_none());
+
+        let sample = PathBuf::from("demo.md");
+        state.set_pending_open_file(sample.clone()).unwrap();
+        assert_eq!(state.take_pending_open_file().unwrap(), Some(sample));
+        assert!(state.take_pending_open_file().unwrap().is_none());
     }
 }

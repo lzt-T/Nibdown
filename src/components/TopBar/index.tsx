@@ -1,8 +1,12 @@
 import {
+  AlertCircle,
+  Check,
   Download,
+  File,
   FilePlus2,
   FolderOpen,
   Languages,
+  Loader2,
   Monitor,
   Moon,
   MoreHorizontal,
@@ -11,10 +15,12 @@ import {
   Sun,
   Upload,
 } from 'lucide-react';
+import { SaveControl } from '@/components/TopBar/SaveControl';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -33,14 +39,19 @@ import {
 } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
-import type { EditorMode } from '@/types/document';
+import type { DocumentSaveStatus, EditorMode } from '@/types/document';
 import type { AppLocale, ThemePreference } from '@/types/preferences';
 
 interface TopBarProps {
   isMobile: boolean;
   docName: string | null;
+  hasDocPath: boolean;
+  docParentLabel?: string | null;
   isDirty: boolean;
   readOnly: boolean;
+  autoSave: boolean;
+  saveStatus: DocumentSaveStatus;
+  saveError: string | null;
   editorMode: EditorMode;
   theme: ThemePreference;
   locale: AppLocale;
@@ -52,6 +63,7 @@ interface TopBarProps {
   onExportNote: () => void;
   onToggleMode: (mode: EditorMode) => void;
   onSave: () => void;
+  onToggleAutoSave: (enabled: boolean) => void;
   onSelectTheme: (theme: ThemePreference) => void;
   onSelectLocale: (locale: AppLocale) => void;
 }
@@ -82,12 +94,17 @@ function isMacPlatform(): boolean {
   return /mac/i.test(navigator.platform || navigator.userAgent);
 }
 
-/** 顶部极简操作栏（桌面端快捷键提示与显式下拉菜单，移动端窄屏溢出收纳） */
+/** 晴空釉瓷顶部操作栏（桌面端内嵌浮页顶部配药丸模式切换，移动端满幅溢出收纳） */
 export function TopBar({
   isMobile,
   docName,
+  hasDocPath,
+  docParentLabel = null,
   isDirty,
   readOnly,
+  autoSave,
+  saveStatus,
+  saveError,
   editorMode,
   theme,
   locale,
@@ -99,6 +116,7 @@ export function TopBar({
   onExportNote,
   onToggleMode,
   onSave,
+  onToggleAutoSave,
   onSelectTheme,
   onSelectLocale,
 }: TopBarProps) {
@@ -116,15 +134,46 @@ export function TopBar({
     'en-US': i18n.localeEnUS,
   };
 
-  return (
-    <header
-      className={cn(
-        'flex h-12 min-h-12 select-none items-center justify-between gap-2 border-b border-border bg-surface',
-        isMobile ? 'px-2' : 'px-3',
-      )}
+  const modeSwitcher = docName ? (
+    <div
+      className="inline-flex shrink-0 items-center rounded-full border border-border bg-segmented-track p-0.5"
+      role="tablist"
     >
-      <div className="flex min-w-0 items-center gap-1.5">
-        {isMobile ? (
+      <button
+        type="button"
+        role="tab"
+        aria-selected={editorMode === 'wysiwyg'}
+        className={cn(
+          'whitespace-nowrap rounded-full border px-3 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          editorMode === 'wysiwyg'
+            ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
+            : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
+        )}
+        onClick={() => onToggleMode('wysiwyg')}
+      >
+        {i18n.modeWysiwyg}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={editorMode === 'source'}
+        className={cn(
+          'whitespace-nowrap rounded-full border px-3 py-1 text-xs outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
+          editorMode === 'source'
+            ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
+            : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
+        )}
+        onClick={() => onToggleMode('source')}
+      >
+        {i18n.modeSource}
+      </button>
+    </div>
+  ) : null;
+
+  if (isMobile) {
+    return (
+      <header className="flex h-12 min-h-12 select-none items-center justify-between gap-1.5 border-b border-border bg-sheet px-2">
+        <div className="flex min-w-0 items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -133,55 +182,6 @@ export function TopBar({
           >
             <PanelLeft className="size-[17px]" />
           </Button>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onToggleNavigation}
-                aria-label={i18n.toggleSidebar}
-              >
-                <PanelLeft className="size-[17px]" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{i18n.toggleSidebar}</TooltipContent>
-          </Tooltip>
-        )}
-
-        {!isMobile && (
-          <>
-            <Button
-              variant="ghost"
-              className="px-2 font-normal"
-              onClick={onOpenFolder}
-              title={i18n.openFolder}
-            >
-              <FolderOpen className="size-[15px]" />
-              <span>{i18n.openFolder}</span>
-            </Button>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="px-2 font-normal"
-                  onClick={onOpenFile}
-                >
-                  <span>{i18n.openFile}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <span>{i18n.openFile}</span>
-                <kbd className="rounded-[3px] bg-active px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
-                  {modKey}O
-                </kbd>
-              </TooltipContent>
-            </Tooltip>
-          </>
-        )}
-
-        {isMobile ? (
           <Button
             variant="ghost"
             size="icon"
@@ -190,80 +190,67 @@ export function TopBar({
           >
             <FilePlus2 className="size-4" />
           </Button>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onCreateNote}
-                aria-label={i18n.newNote}
-              >
-                <FilePlus2 className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{i18n.newNote}</TooltipContent>
-          </Tooltip>
-        )}
 
-        <div className="flex min-w-0 items-center gap-2 px-1">
-          <span
-            className={cn(
-              'truncate text-[13.5px] font-semibold',
-              isMobile ? 'max-w-[110px]' : 'max-w-[240px]',
+          <div className="flex min-w-0 items-center gap-1.5 px-1">
+            <span className="max-w-[108px] truncate text-[13.5px] font-semibold">
+              {docName || i18n.appName}
+            </span>
+            {isDirty && (
+              <span
+                className="size-[7px] shrink-0 rounded-full bg-accent-brand"
+                title={i18n.unsaved}
+                aria-label={i18n.unsaved}
+              />
             )}
-          >
-            {docName || i18n.appName}
-          </span>
-          {isDirty && (
-            <span
-              className="size-[7px] shrink-0 rounded-full bg-accent-brand"
-              title={i18n.unsaved}
-              aria-label={i18n.unsaved}
-            />
-          )}
-          {readOnly && <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>}
+            {readOnly && (
+              <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
+            )}
+          </div>
         </div>
-      </div>
 
-      <div className="flex min-w-0 items-center gap-1.5">
-        {docName && (
-          <>
-            <div
-              className="inline-flex items-center rounded-sm bg-active p-0.5"
-              role="tablist"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={editorMode === 'wysiwyg'}
-                className={cn(
-                  'rounded-[4px] border-none px-2.5 py-1 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                  editorMode === 'wysiwyg'
-                    ? 'bg-card font-medium text-foreground shadow-paper-sm'
-                    : 'bg-transparent text-muted-foreground hover:text-foreground',
-                )}
-                onClick={() => onToggleMode('wysiwyg')}
-              >
-                {i18n.modeWysiwyg}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={editorMode === 'source'}
-                className={cn(
-                  'rounded-[4px] border-none px-2.5 py-1 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                  editorMode === 'source'
-                    ? 'bg-card font-medium text-foreground shadow-paper-sm'
-                    : 'bg-transparent text-muted-foreground hover:text-foreground',
-                )}
-                onClick={() => onToggleMode('source')}
-              >
-                {i18n.modeSource}
-              </button>
-            </div>
-
-            {isMobile ? (
+        <div className="flex min-w-0 items-center gap-1">
+          {modeSwitcher}
+          {docName &&
+            (autoSave && hasDocPath && !readOnly ? (
+              saveStatus === 'error' ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onSave}
+                  className="bg-danger-soft text-destructive hover:bg-destructive/15 hover:text-destructive"
+                  aria-label={`${i18n.saveFailed}: ${i18n.retrySave}`}
+                >
+                  <AlertCircle className="size-4" />
+                </Button>
+              ) : saveStatus === 'saving' ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled
+                  aria-label={i18n.saving}
+                >
+                  <Loader2 className="size-3.5 animate-spin text-accent-brand" />
+                </Button>
+              ) : isDirty ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onSave}
+                  aria-label={i18n.saveNow}
+                >
+                  <Save className="size-3.5" />
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled
+                  aria-label={i18n.saved}
+                >
+                  <Check className="size-3.5" />
+                </Button>
+              )
+            ) : (
               <Button
                 size="icon"
                 onClick={onSave}
@@ -272,30 +259,8 @@ export function TopBar({
               >
                 <Save className="size-3.5" />
               </Button>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    onClick={onSave}
-                    disabled={!isDirty || readOnly}
-                    aria-label={i18n.save}
-                  >
-                    <Save className="size-3.5" />
-                    <span>{i18n.save}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <span>{i18n.save}</span>
-                  <kbd className="rounded-[3px] bg-active px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
-                    {modKey}S
-                  </kbd>
-                </TooltipContent>
-              </Tooltip>
-            )}
-          </>
-        )}
+            ))}
 
-        {isMobile ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -315,6 +280,14 @@ export function TopBar({
                 <Upload />
                 <span>{i18n.exportNote}</span>
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+
+              <DropdownMenuCheckboxItem
+                checked={autoSave}
+                onCheckedChange={(checked) => onToggleAutoSave(checked === true)}
+              >
+                <span>{i18n.autoSave}</span>
+              </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
 
               <DropdownMenuSub>
@@ -359,72 +332,185 @@ export function TopBar({
               </DropdownMenuSub>
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : (
-          <>
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={i18n.themeMenu}
-                    >
-                      <ThemeIcon className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>{i18n.themeMenu}</TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={theme}
-                  onValueChange={(value) =>
-                    onSelectTheme(value as ThemePreference)
-                  }
-                >
-                  {THEME_OPTIONS.map(({ value, icon: Icon }) => (
-                    <DropdownMenuRadioItem key={value} value={value}>
-                      <Icon />
-                      <span>{themeLabelMap[value]}</span>
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+        </div>
+      </header>
+    );
+  }
 
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      className="px-2 font-normal"
-                      aria-label={i18n.languageMenu}
-                    >
-                      <Languages className="size-[15px]" />
-                      <span>{locale === 'zh-CN' ? '中文' : 'EN'}</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>{i18n.languageMenu}</TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{i18n.languageMenu}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={locale}
-                  onValueChange={(value) => onSelectLocale(value as AppLocale)}
+  return (
+    <header className="grid h-[52px] min-h-[52px] select-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-border bg-sheet px-4">
+      <div className="flex min-w-0 items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggleNavigation}
+              aria-label={i18n.toggleSidebar}
+            >
+              <PanelLeft className="size-[17px]" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{i18n.toggleSidebar}</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onOpenFolder}
+              aria-label={i18n.openFolder}
+            >
+              <FolderOpen className="size-[16px]" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{i18n.openFolder}</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onOpenFile}
+              aria-label={i18n.openFile}
+            >
+              <File className="size-[15px]" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <span>{i18n.openFile}</span>
+            <kbd className="rounded-[4px] bg-surface px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+              {modKey}O
+            </kbd>
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onCreateNote}
+              aria-label={i18n.newNote}
+            >
+              <FilePlus2 className="size-[16px]" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{i18n.newNote}</TooltipContent>
+        </Tooltip>
+
+        <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
+
+        <div className="flex min-w-0 flex-col justify-center">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="max-w-[240px] truncate text-[13.5px] font-semibold leading-tight text-foreground">
+              {docName || i18n.appName}
+            </span>
+            {isDirty && (
+              <span
+                className="size-[7px] shrink-0 rounded-full bg-accent-brand"
+                title={i18n.unsaved}
+                aria-label={i18n.unsaved}
+              />
+            )}
+            {readOnly && (
+              <Badge variant="secondary">{i18n.readOnlyBadge}</Badge>
+            )}
+          </div>
+          {docName && docParentLabel && (
+            <span className="max-w-[240px] truncate text-[11px] leading-tight text-text-muted">
+              {docParentLabel}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-center">{modeSwitcher}</div>
+
+      <div className="flex min-w-0 items-center justify-end gap-1.5">
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={i18n.themeMenu}
                 >
-                  {LOCALE_OPTIONS.map(({ value }) => (
-                    <DropdownMenuRadioItem key={value} value={value}>
-                      <span>{localeLabelMap[value]}</span>
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
+                  <ThemeIcon className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{i18n.themeMenu}</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
+            <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={theme}
+              onValueChange={(value) => onSelectTheme(value as ThemePreference)}
+            >
+              {THEME_OPTIONS.map(({ value, icon: Icon }) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <Icon />
+                  <span>{themeLabelMap[value]}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-2 font-normal"
+                  aria-label={i18n.languageMenu}
+                >
+                  <Languages className="size-[15px]" />
+                  <span>{locale === 'zh-CN' ? '中文' : 'EN'}</span>
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{i18n.languageMenu}</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
+            <DropdownMenuLabel>{i18n.languageMenu}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={locale}
+              onValueChange={(value) => onSelectLocale(value as AppLocale)}
+            >
+              {LOCALE_OPTIONS.map(({ value }) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <span>{localeLabelMap[value]}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {docName && (
+          <SaveControl
+            hasDocPath={hasDocPath}
+            isDirty={isDirty}
+            readOnly={readOnly}
+            autoSave={autoSave}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            modKey={modKey}
+            onSave={onSave}
+            onToggleAutoSave={onToggleAutoSave}
+          />
         )}
       </div>
     </header>

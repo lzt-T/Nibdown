@@ -1,4 +1,9 @@
-import type { ComponentProps } from 'react';
+import {
+  forwardRef,
+  type ComponentProps,
+  type ComponentPropsWithoutRef,
+  type ComponentRef,
+} from 'react';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
@@ -9,9 +14,14 @@ function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
 }
 
 /** 模态对话框触发器 */
-function DialogTrigger(props: ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
-}
+const DialogTrigger = forwardRef<
+  ComponentRef<typeof DialogPrimitive.Trigger>,
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Trigger>
+>(function DialogTrigger(props, ref) {
+  return (
+    <DialogPrimitive.Trigger ref={ref} data-slot="dialog-trigger" {...props} />
+  );
+});
 
 /** 模态对话框传送门 */
 function DialogPortal(props: ComponentProps<typeof DialogPrimitive.Portal>) {
@@ -19,29 +29,35 @@ function DialogPortal(props: ComponentProps<typeof DialogPrimitive.Portal>) {
 }
 
 /** 模态对话框关闭触发器 */
-function DialogClose(props: ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
-}
+const DialogClose = forwardRef<
+  ComponentRef<typeof DialogPrimitive.Close>,
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Close>
+>(function DialogClose(props, ref) {
+  return (
+    <DialogPrimitive.Close ref={ref} data-slot="dialog-close" {...props} />
+  );
+});
 
 /** 模态对话框遮罩层 */
-function DialogOverlay({
-  className,
-  ...props
-}: ComponentProps<typeof DialogPrimitive.Overlay>) {
+const DialogOverlay = forwardRef<
+  ComponentRef<typeof DialogPrimitive.Overlay>,
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
+>(function DialogOverlay({ className, ...props }, ref) {
   return (
     <DialogPrimitive.Overlay
+      ref={ref}
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 z-70 bg-[rgba(0,0,0,0.42)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+        'fixed inset-0 z-70 bg-[rgba(15,23,42,0.34)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         className,
       )}
       {...props}
     />
   );
-}
+});
 
 interface DialogContentProps
-  extends ComponentProps<typeof DialogPrimitive.Content> {
+  extends ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   /** 是否显示右上角关闭按钮 */
   showCloseButton?: boolean;
   /** 关闭按钮无障碍文案 */
@@ -49,20 +65,21 @@ interface DialogContentProps
 }
 
 /** 模态对话框主体内容区 */
-function DialogContent({
-  className,
-  children,
-  showCloseButton = true,
-  closeLabel = 'Close',
-  ...props
-}: DialogContentProps) {
+const DialogContent = forwardRef<
+  ComponentRef<typeof DialogPrimitive.Content>,
+  DialogContentProps
+>(function DialogContent(
+  { className, children, showCloseButton = true, closeLabel = 'Close', ...props },
+  ref,
+) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
+        ref={ref}
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-70 flex w-[min(calc(100%-2.5rem),400px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-paper-md outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+          'fixed top-1/2 left-1/2 z-70 flex w-[min(calc(100%-2.5rem),400px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-glaze-md outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
           className,
         )}
         {...props}
@@ -79,7 +96,7 @@ function DialogContent({
       </DialogPrimitive.Content>
     </DialogPortal>
   );
-}
+});
 
 /** 模态对话框标题区 */
 function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
@@ -104,32 +121,34 @@ function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
 }
 
 /** 模态对话框标题 */
-function DialogTitle({
-  className,
-  ...props
-}: ComponentProps<typeof DialogPrimitive.Title>) {
+const DialogTitle = forwardRef<
+  ComponentRef<typeof DialogPrimitive.Title>,
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+>(function DialogTitle({ className, ...props }, ref) {
   return (
     <DialogPrimitive.Title
+      ref={ref}
       data-slot="dialog-title"
       className={cn('m-0 text-base font-semibold leading-snug text-foreground', className)}
       {...props}
     />
   );
-}
+});
 
 /** 模态对话框说明文本 */
-function DialogDescription({
-  className,
-  ...props
-}: ComponentProps<typeof DialogPrimitive.Description>) {
+const DialogDescription = forwardRef<
+  ComponentRef<typeof DialogPrimitive.Description>,
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+>(function DialogDescription({ className, ...props }, ref) {
   return (
     <DialogPrimitive.Description
+      ref={ref}
       data-slot="dialog-description"
       className={cn('m-0 text-[13.5px] leading-relaxed text-muted-foreground', className)}
       {...props}
     />
   );
-}
+});
 
 export {
   Dialog,

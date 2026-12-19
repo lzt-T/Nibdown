@@ -6,7 +6,7 @@ interface AppToasterProps extends Omit<ToasterProps, 'theme'> {
   theme: ResolvedTheme;
 }
 
-/** 纸墨风格 Sonner 通知队列容器（底部位置避让规则见 theme.css） */
+/** 晴空釉瓷风格 Sonner 通知队列容器（底部位置避让规则见 theme.css） */
 function Toaster({ theme, ...props }: AppToasterProps) {
   return (
     <SonnerToaster
@@ -17,7 +17,7 @@ function Toaster({ theme, ...props }: AppToasterProps) {
       toastOptions={{
         classNames: {
           toast:
-            'rounded-md border border-input bg-popover text-popover-foreground shadow-paper-md text-[13px] px-4 py-2.5',
+            'rounded-md border border-border bg-popover text-popover-foreground shadow-glaze-md text-[13px] px-4 py-2.5',
           title: 'text-[13px] font-medium leading-snug',
           description: 'text-xs text-muted-foreground',
           error:
