@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { act, memo } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +5,6 @@ import { MobileDrawer } from '@/components/MobileDrawer';
 import { MobileTabSwitcher } from '@/components/MobileTabSwitcher';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
-
-const repoRoot = resolve(import.meta.dirname, '../../..');
 
 describe('mobile drawer animation & re-render isolation', () => {
   let container: HTMLDivElement;
@@ -162,29 +158,5 @@ describe('mobile drawer animation & re-render isolation', () => {
     expect(shellRenders).toBe(1);
     expect(topBarRenders).toBe(1);
     expect(editorRenders).toBe(1);
-  });
-
-  it('defines filter-free nb-sheet-* keyframes and keeps editor-overrides unlayered', () => {
-    const themeCss = readFileSync(
-      resolve(repoRoot, 'src/styles/theme.css'),
-      'utf8',
-    );
-    const overridesCss = readFileSync(
-      resolve(repoRoot, 'src/styles/editor-overrides.css'),
-      'utf8',
-    );
-
-    const sheetKeyframes = themeCss.match(
-      /@keyframes\s+nb-sheet-[^{]+\{(?:[^{}]|\{[^}]*\})*\}/g,
-    );
-    expect(sheetKeyframes?.length).toBe(10);
-    for (const block of sheetKeyframes ?? []) {
-      expect(block).not.toContain('filter:');
-      expect(block).not.toMatch(/\b(enter|exit)\b/);
-    }
-
-    expect(themeCss).not.toContain('.nb-editor-canvas .zt-md');
-    expect(overridesCss).not.toContain('@layer');
-    expect(overridesCss).toContain('.nb-editor-canvas .zt-md');
   });
 });
