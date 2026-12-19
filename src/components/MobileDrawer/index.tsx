@@ -25,7 +25,7 @@ import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
 interface MobileDrawerProps {
   open: boolean;
   activeTab: SidebarTab;
-  docSessionKey: number;
+  docSessionKey: string | number;
   headings: OutlineHeading[];
   activeHeadingIndex: number | null;
   workspaceRoot: string | null;

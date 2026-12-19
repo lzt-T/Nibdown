@@ -42,7 +42,7 @@ interface SidebarTreeProps {
   collapsed: boolean;
   activeTab: SidebarTab;
   hasActiveDoc: boolean;
-  docSessionKey: number;
+  docSessionKey: string | number;
   headings: OutlineHeading[];
   activeHeadingIndex: number | null;
   workspaceRoot: string | null;
