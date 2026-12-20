@@ -2,12 +2,9 @@ import {
   Download,
   FilePlus2,
   FileText,
-  Languages,
-  Monitor,
-  Moon,
   MoreHorizontal,
   Pencil,
-  Sun,
+  Settings,
   Trash2,
   Upload,
   X,
@@ -25,21 +22,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import type { OutlineHeading } from '@/services/markdown/outline';
-import type { AppLocale, ThemePreference } from '@/types/preferences';
 import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
-
-/** 主题偏好与图标映射 */
-const THEME_ICON_MAP = {
-  light: Sun,
-  dark: Moon,
-  system: Monitor,
-} as const;
-
-/** 可切换的外观主题列表 */
-const THEME_OPTIONS: ReadonlyArray<ThemePreference> = ['light', 'dark', 'system'];
-
-/** 可切换的界面语言列表 */
-const LOCALE_OPTIONS: ReadonlyArray<AppLocale> = ['zh-CN', 'en-US'];
 
 interface MobileDrawerProps {
   /** 可选受控开关状态；未传入时内部自订阅 workspaceStore，避免外层整页重渲染 */
@@ -52,8 +35,8 @@ interface MobileDrawerProps {
   fileTree: WorkspaceNode[];
   activeDocPath: string | null;
   hasActiveDoc: boolean;
-  theme: ThemePreference;
-  locale: AppLocale;
+  currentVersion?: string | null;
+  hasUnreadUpdate?: boolean;
   /** 可选受控关闭回调；未传入时直接关闭 workspaceStore 中的抽屉状态 */
   onClose?: () => void;
   onSelectTab: (tab: SidebarTab) => void;
@@ -64,8 +47,7 @@ interface MobileDrawerProps {
   onDeleteEntry: (node: WorkspaceNode) => void;
   onImportNote: () => void;
   onExportNote: () => void;
-  onSelectTheme: (theme: ThemePreference) => void;
-  onSelectLocale: (locale: AppLocale) => void;
+  onOpenSettings: () => void;
 }
 
 function flattenMarkdownNodes(nodes: WorkspaceNode[]): WorkspaceNode[] {
@@ -91,8 +73,8 @@ export function MobileDrawer({
   fileTree,
   activeDocPath,
   hasActiveDoc,
-  theme,
-  locale,
+  currentVersion = null,
+  hasUnreadUpdate = false,
   onClose,
   onSelectTab,
   onSelectHeading,
@@ -102,8 +84,7 @@ export function MobileDrawer({
   onDeleteEntry,
   onImportNote,
   onExportNote,
-  onSelectTheme,
-  onSelectLocale,
+  onOpenSettings,
 }: MobileDrawerProps) {
   const i18n = useI18n();
   const storeOpen = useWorkspaceStore((state) => state.mobileDrawerOpen);
@@ -111,7 +92,6 @@ export function MobileDrawer({
   const resolvedOpen = open ?? storeOpen;
   const handleClose = onClose ?? (() => setStoreOpen(false));
   const flatFiles = flattenMarkdownNodes(fileTree);
-  const ThemeIcon = THEME_ICON_MAP[theme];
 
   /** 粗指针（触摸移动端）跳过自动聚焦，避免开/关抽屉首帧产生焦点框与滚动抖动 */
   const preventTouchAutoFocus = (event: Event) => {
@@ -122,16 +102,6 @@ export function MobileDrawer({
     ) {
       event.preventDefault();
     }
-  };
-
-  const themeLabelMap: Record<ThemePreference, string> = {
-    light: i18n.themeLight,
-    dark: i18n.themeDark,
-    system: i18n.themeSystem,
-  };
-  const localeLabelMap: Record<AppLocale, string> = {
-    'zh-CN': i18n.localeZhCN,
-    'en-US': i18n.localeEnUS,
   };
 
   /** 先关闭菜单与抽屉再打开弹窗，规避嵌套 Overlay 的 pointer-events 锁定残留 */
@@ -313,77 +283,27 @@ export function MobileDrawer({
           </>
         )}
 
-        {/* 抽屉底部固定偏好设置区，便于移动端一键切换外观主题与语言 */}
-        <div className="shrink-0 border-t border-border px-3 py-2.5">
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-text-muted">
-                <ThemeIcon className="size-3.5 shrink-0" />
-                <span>{i18n.themeMenu}</span>
-              </div>
-              <div
-                className="grid h-[28px] grid-cols-3 items-center rounded-sm bg-segmented-track p-[2px]"
-                role="radiogroup"
-                aria-label={i18n.themeMenu}
-              >
-                {THEME_OPTIONS.map((value) => {
-                  const selected = theme === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      title={themeLabelMap[value]}
-                      className={cn(
-                        'flex h-full min-w-0 items-center justify-center rounded-[6px] border px-1.5 text-[11.5px] leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
-                        selected
-                          ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
-                          : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
-                      )}
-                      onClick={() => onSelectTheme(value)}
-                    >
-                      <span className="truncate">{themeLabelMap[value]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium text-text-muted">
-                <Languages className="size-3.5 shrink-0" />
-                <span className="truncate">{i18n.languageMenu}</span>
-              </div>
-              <div
-                className="grid h-[28px] shrink-0 grid-cols-2 items-center rounded-sm bg-segmented-track p-[2px]"
-                role="radiogroup"
-                aria-label={i18n.languageMenu}
-              >
-                {LOCALE_OPTIONS.map((value) => {
-                  const selected = locale === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      title={localeLabelMap[value]}
-                      className={cn(
-                        'flex h-full items-center justify-center whitespace-nowrap rounded-[6px] border px-2 text-[11.5px] leading-none outline-none transition-[background-color,color,border-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-ring/40',
-                        selected
-                          ? 'border-segmented-active-border bg-segmented-active font-medium text-foreground shadow-glaze-sm'
-                          : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
-                      )}
-                      onClick={() => onSelectLocale(value)}
-                    >
-                      <span>{localeLabelMap[value]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+        {/* 抽屉底部收口为单一设置入口，避免与设置中心重复展示主题与语言控件 */}
+        <div className="shrink-0 border-t border-border px-2.5 py-2">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground active:bg-active focus-visible:ring-2 focus-visible:ring-ring/40"
+            onClick={() => openActionAfterClose(onOpenSettings)}
+          >
+            <Settings className="size-4 shrink-0" />
+            <span className="flex-1 truncate">{i18n.settingsTitle}</span>
+            {hasUnreadUpdate && (
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-accent-brand"
+                aria-hidden="true"
+              />
+            )}
+            {currentVersion && (
+              <span className="text-[11px] font-normal text-text-muted tabular-nums">
+                v{currentVersion}
+              </span>
+            )}
+          </button>
         </div>
       </SheetContent>
     </Sheet>

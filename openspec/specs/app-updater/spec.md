@@ -11,7 +11,7 @@ The system SHALL check only stable releases from the official GitHub Releases la
 
 #### Scenario: Startup silent check finds a newer stable version
 - **WHEN** the application starts with automatic update checking enabled and a newer stable release is published that does not match the skipped version
-- **THEN** the system shows a non-blocking update notification with an action to open update details and displays an indicator dot on the update menu entry without starting any download
+- **THEN** the system shows a non-blocking update notification with an action to open update details and displays an indicator dot on the Settings entry (desktop top-bar gear button, mobile overflow trigger and Settings item, mobile drawer Settings row) and on the `About & Updates` category tab without starting any download
 
 #### Scenario: Startup silent check skips a previously ignored version
 - **WHEN** the application starts with automatic update checking enabled and the latest stable release matches the user's skipped version
@@ -78,11 +78,11 @@ The system SHALL remain fully usable offline, silence errors from background upd
 - **THEN** the system displays a clear localized error message and provides an action that opens the official GitHub Releases page in the system browser
 
 ### Requirement: Update preferences, controls, and bilingual UI parity
-The system SHALL persist automatic check and skipped-version preferences, expose update controls from the top bar overflow menu on desktop and mobile, and present all update text in both Simplified Chinese and English.
+The system SHALL persist automatic check and skipped-version preferences, expose update controls from `Settings -> About & Updates` on desktop and mobile, and present all update text in both Simplified Chinese and English.
 
 #### Scenario: Desktop and mobile overflow menus expose update controls
-- **WHEN** the user opens the top bar overflow menu on desktop or mobile
-- **THEN** the menu displays the "Check for Updates" action with the current application version and a toggle for automatic startup update checking
+- **WHEN** the user opens `Settings -> About & Updates` on desktop or mobile
+- **THEN** the panel displays the current application version (`Nibdown vX.Y.Z`), the "Check for Updates" action, and a toggle for automatic startup update checking, replacing the previous top-bar overflow menu entries
 
 #### Scenario: User disables automatic startup checks
 - **WHEN** the user turns off the automatic update check toggle and restarts the application

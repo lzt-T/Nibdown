@@ -9,9 +9,10 @@ interface KeyboardShortcutHandlers {
   onNextTab?: () => void;
   onPrevTab?: () => void;
   onJumpToTab?: (oneBasedIndex: number) => void;
+  onOpenSettings?: () => void;
 }
 
-/** 全局键盘快捷键监听（保存、打开、大纲及多标签关闭/轮切/数字直达） */
+/** 全局键盘快捷键监听（保存、打开、设置、大纲及多标签关闭/轮切/数字直达） */
 export function useKeyboardShortcuts({
   hasOpenTabs = false,
   onSave,
@@ -21,6 +22,7 @@ export function useKeyboardShortcuts({
   onNextTab,
   onPrevTab,
   onJumpToTab,
+  onOpenSettings,
 }: KeyboardShortcutHandlers): void {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -68,6 +70,9 @@ export function useKeyboardShortcuts({
       } else if (/^[1-9]$/.test(key) && hasOpenTabs && onJumpToTab) {
         event.preventDefault();
         onJumpToTab(Number(key));
+      } else if (event.key === ',' && onOpenSettings) {
+        event.preventDefault();
+        onOpenSettings();
       }
     };
 
@@ -81,6 +86,7 @@ export function useKeyboardShortcuts({
     onJumpToTab,
     onNextTab,
     onOpenFile,
+    onOpenSettings,
     onPrevTab,
     onSave,
     onToggleOutline,

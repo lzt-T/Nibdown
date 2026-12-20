@@ -16,10 +16,21 @@ describe('documentStore & preferencesStore', () => {
     useDocumentStore.getState().clearDocument();
     usePreferencesStore.getState().setTheme('system');
     usePreferencesStore.getState().setLocale('zh-CN');
+    usePreferencesStore.getState().setEditorFontSize(16);
+    usePreferencesStore.getState().setEditorPageWidth('standard');
+    usePreferencesStore.getState().setDefaultEditorMode('wysiwyg');
+    usePreferencesStore.getState().setSourceLineWrap(true);
+    usePreferencesStore.getState().setSourceShowLineNumbers(false);
     usePreferencesStore.getState().setAutoSave(true);
+    usePreferencesStore.getState().setAutoSaveDelayMs(1000);
+    usePreferencesStore.getState().setRestoreLastSession(true);
     usePreferencesStore.getState().setAutoCheckUpdate(true);
     usePreferencesStore.getState().setSkippedUpdateVersion(null);
-    usePreferencesStore.setState({ tabSessions: {} });
+    usePreferencesStore.setState({
+      recentWorkspaces: [],
+      recentFiles: [],
+      tabSessions: {},
+    });
   });
 
   it('keeps clean state when toggling between WYSIWYG and source without edits', () => {
@@ -266,11 +277,94 @@ describe('documentStore & preferencesStore', () => {
       '@/stores/preferencesStore'
     );
     expect(reloadedStore.getState().autoSave).toBe(true);
+    expect(reloadedStore.getState().autoSaveDelayMs).toBe(1000);
+    expect(reloadedStore.getState().restoreLastSession).toBe(true);
+    expect(reloadedStore.getState().editorFontSize).toBe(16);
+    expect(reloadedStore.getState().editorPageWidth).toBe('standard');
+    expect(reloadedStore.getState().defaultEditorMode).toBe('wysiwyg');
+    expect(reloadedStore.getState().sourceLineWrap).toBe(true);
+    expect(reloadedStore.getState().sourceShowLineNumbers).toBe(false);
     expect(reloadedStore.getState().autoCheckUpdate).toBe(true);
     expect(reloadedStore.getState().skippedUpdateVersion).toBeNull();
     expect(reloadedStore.getState().tabSessions).toEqual({});
     expect(reloadedStore.getState().theme).toBe('dark');
     expect(reloadedStore.getState().locale).toBe('en-US');
+  });
+
+  it('falls back safely on invalid settings values while preserving valid fields', async () => {
+    window.localStorage.setItem(
+      'nibdown.preferences.v1',
+      JSON.stringify({
+        theme: 'light',
+        locale: 'en-US',
+        editorFontSize: 99,
+        editorPageWidth: 'ultra-wide',
+        defaultEditorMode: 'split',
+        sourceLineWrap: 'yes',
+        sourceShowLineNumbers: 1,
+        autoSaveDelayMs: 1234,
+        restoreLastSession: 'nope',
+      }),
+    );
+    vi.resetModules();
+    const { usePreferencesStore: reloadedStore } = await import(
+      '@/stores/preferencesStore'
+    );
+    const state = reloadedStore.getState();
+    expect(state.theme).toBe('light');
+    expect(state.locale).toBe('en-US');
+    expect(state.editorFontSize).toBe(16);
+    expect(state.editorPageWidth).toBe('standard');
+    expect(state.defaultEditorMode).toBe('wysiwyg');
+    expect(state.sourceLineWrap).toBe(true);
+    expect(state.sourceShowLineNumbers).toBe(false);
+    expect(state.autoSaveDelayMs).toBe(1000);
+    expect(state.restoreLastSession).toBe(true);
+  });
+
+  it('persists editor, session, and auto-save delay preferences and clears recent history', () => {
+    const prefs = usePreferencesStore.getState();
+    prefs.setEditorFontSize(18);
+    prefs.setEditorPageWidth('wide');
+    prefs.setDefaultEditorMode('source');
+    prefs.setSourceLineWrap(false);
+    prefs.setSourceShowLineNumbers(true);
+    prefs.setAutoSaveDelayMs(3000);
+    prefs.setRestoreLastSession(false);
+    prefs.recordRecentWorkspace('D:/Notes/WS');
+    prefs.recordRecentFile('D:/Notes/WS/a.md');
+
+    const persisted = JSON.parse(
+      window.localStorage.getItem('nibdown.preferences.v1') || '{}',
+    ) as {
+      editorFontSize: number;
+      editorPageWidth: string;
+      defaultEditorMode: string;
+      sourceLineWrap: boolean;
+      sourceShowLineNumbers: boolean;
+      autoSaveDelayMs: number;
+      restoreLastSession: boolean;
+      recentWorkspaces: unknown[];
+      recentFiles: unknown[];
+    };
+    expect(persisted.editorFontSize).toBe(18);
+    expect(persisted.editorPageWidth).toBe('wide');
+    expect(persisted.defaultEditorMode).toBe('source');
+    expect(persisted.sourceLineWrap).toBe(false);
+    expect(persisted.sourceShowLineNumbers).toBe(true);
+    expect(persisted.autoSaveDelayMs).toBe(3000);
+    expect(persisted.restoreLastSession).toBe(false);
+    expect(persisted.recentWorkspaces).toHaveLength(1);
+    expect(persisted.recentFiles).toHaveLength(1);
+
+    prefs.clearRecentHistory();
+    expect(usePreferencesStore.getState().recentWorkspaces).toEqual([]);
+    expect(usePreferencesStore.getState().recentFiles).toEqual([]);
+    const cleared = JSON.parse(
+      window.localStorage.getItem('nibdown.preferences.v1') || '{}',
+    ) as { recentWorkspaces: unknown[]; recentFiles: unknown[] };
+    expect(cleared.recentWorkspaces).toEqual([]);
+    expect(cleared.recentFiles).toEqual([]);
   });
 
   it('persists autoCheckUpdate and skippedUpdateVersion preferences', () => {
@@ -383,5 +477,44 @@ describe('documentStore & preferencesStore', () => {
     ws.toggleOutlinePanel();
     expect(useWorkspaceStore.getState().sidebarOpen).toBe(true);
     expect(useWorkspaceStore.getState().sidebarTab).toBe('outline');
+  });
+
+  it('applies initialMode only to newly opened, created, or restored tabs', () => {
+    const store = useDocumentStore.getState();
+    const docId = store.openDocument(
+      {
+        path: 'D:/Notes/default-src.md',
+        name: 'default-src.md',
+        parentDir: 'D:/Notes',
+        content: '# Source',
+        readOnly: false,
+      },
+      'source',
+    );
+    expect(selectActiveTab(useDocumentStore.getState())?.editorMode).toBe('source');
+
+    // 手动切到 WYSIWYG 后再次打开同一路径不应被 initialMode 覆盖
+    useDocumentStore.getState().setEditorMode('wysiwyg', docId);
+    useDocumentStore.getState().openDocument(
+      {
+        path: 'D:/Notes/default-src.md',
+        name: 'default-src.md',
+        parentDir: 'D:/Notes',
+        content: '# Source',
+        readOnly: false,
+      },
+      'source',
+    );
+    expect(selectActiveTab(useDocumentStore.getState())?.editorMode).toBe('wysiwyg');
+
+    // 新建未命名文档应采用传入的 initialMode
+    useDocumentStore.getState().openUntitled('Untitled.md', 'source');
+    expect(selectActiveTab(useDocumentStore.getState())?.editorMode).toBe('source');
+
+    // 懒加载恢复标签应采用传入的 initialMode
+    useDocumentStore
+      .getState()
+      .restoreLazyTabs(['D:/Notes/restored.md'], 'D:/Notes/restored.md', 'source');
+    expect(selectActiveTab(useDocumentStore.getState())?.editorMode).toBe('source');
   });
 });

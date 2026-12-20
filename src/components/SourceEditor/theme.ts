@@ -3,7 +3,11 @@ import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
 /** 构建晴空釉瓷双主题 CodeMirror 6 外观扩展（无外框、无聚焦框、单滚动条） */
-export function createSourceTheme(isDark: boolean, isMobile: boolean) {
+export function createSourceTheme(
+  isDark: boolean,
+  isMobile: boolean,
+  showLineNumbers = false,
+) {
   const activeLineBg = isDark
     ? 'rgba(96, 165, 250, 0.07)'
     : 'rgba(37, 99, 235, 0.045)';
@@ -20,7 +24,7 @@ export function createSourceTheme(isDark: boolean, isMobile: boolean) {
         height: '100%',
         backgroundColor: 'transparent',
         color: 'var(--nb-text-primary)',
-        fontSize: '14px',
+        fontSize: 'var(--nb-source-font-size, 14px)',
         border: 'none',
         outline: 'none',
       },
@@ -30,17 +34,40 @@ export function createSourceTheme(isDark: boolean, isMobile: boolean) {
       '.cm-scroller': {
         height: '100%',
         overflowY: 'auto',
-        overflowX: 'hidden',
+        overflowX: 'auto',
         fontFamily:
           "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
         lineHeight: '1.75',
       },
       '.cm-content': {
-        maxWidth: '820px',
+        maxWidth: isMobile ? '100%' : 'var(--nb-editor-max-width, 820px)',
         width: '100%',
-        margin: '0 auto',
+        margin: showLineNumbers ? '0 auto 0 0' : '0 auto',
         padding: isMobile ? '12px 14px 40px' : '24px 32px 64px',
         caretColor: 'var(--nb-accent)',
+      },
+      '.cm-gutters': {
+        marginLeft: 'auto',
+        flexShrink: '0',
+        backgroundColor: 'transparent',
+        color: 'var(--nb-text-muted)',
+        border: 'none',
+        borderRight: '1px solid var(--nb-border-subtle)',
+        paddingTop: isMobile ? '12px' : '24px',
+        paddingBottom: isMobile ? '40px' : '64px',
+        paddingRight: '8px',
+        userSelect: 'none',
+        fontVariantNumeric: 'tabular-nums',
+      },
+      '.cm-lineNumbers .cm-gutterElement': {
+        minWidth: '28px',
+        padding: '0 6px 0 8px',
+        fontSize: '0.85em',
+      },
+      '.cm-activeLineGutter': {
+        backgroundColor: activeLineBg,
+        color: 'var(--nb-text-secondary)',
+        borderRadius: '4px 0 0 4px',
       },
       '.cm-line': {
         padding: '0 2px',

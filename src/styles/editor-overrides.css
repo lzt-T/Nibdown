@@ -21,6 +21,11 @@
   padding-bottom: 4.5rem;
 }
 
+/* 仅作用于正文 .ProseMirror，避免缩放影响浮层菜单与工具栏控件 */
+.nb-editor-canvas .zt-md-editor:not(#\#):not(#\#):not(#\#) .ProseMirror {
+  font-size: var(--nb-editor-font-size, 16px);
+}
+
 @media (width <= 767px) {
   .nb-editor-canvas .zt-md-editor:not(#\#):not(#\#):not(#\#) {
     padding-bottom: 3rem;

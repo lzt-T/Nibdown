@@ -737,7 +737,12 @@ const MarkdownEditorPaneBase = forwardRef<
         if (!readOnly) onRecentInput?.();
       }}
     >
-      <div className="nb-editor-canvas mx-auto flex w-full max-w-[820px] flex-[1_0_auto] flex-col">
+      <div
+        className={cn(
+          'nb-editor-canvas mx-auto flex w-full flex-[1_0_auto] flex-col',
+          isMobile ? 'max-w-full' : 'max-w-[var(--nb-editor-max-width,820px)]',
+        )}
+      >
         <MilkdownEditor
           key={editorKey}
           defaultValue={initialPreview}

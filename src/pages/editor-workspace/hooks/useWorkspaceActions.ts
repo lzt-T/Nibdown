@@ -244,7 +244,7 @@ export function useWorkspaceActions(
       try {
         const payload = await tauriStorageAdapter.readDocument(targetPath);
         await prepareDepartingTab();
-        openDocument(payload);
+        openDocument(payload, usePreferencesStore.getState().defaultEditorMode);
         recordRecentFile(payload.path);
       } catch (err) {
         showNotice(formatStorageError(err), true);
@@ -253,39 +253,43 @@ export function useWorkspaceActions(
     [formatStorageError, openDocument, prepareDepartingTab, recordRecentFile, showNotice, switchToTab],
   );
 
-  /** 按工作区恢复持久化会话（过滤已删除路径并懒加载激活标签） */
+  /** 按工作区恢复持久化会话（受 restoreLastSession 偏好控制，过滤已删除路径并懒加载激活标签） */
   const restoreSessionForWorkspace = useCallback(
     async (wsRoot: string | null, fallbackDocPath: string | null) => {
       restoringSessionRef.current = true;
       try {
-        const session = getTabSession(wsRoot);
-        if (session && session.openPaths.length > 0) {
-          const existing = await tauriStorageAdapter.filterExistingPaths(
-            session.openPaths,
-          );
-          const existingSet = new Set(
-            existing.map((item) => normalizeDocPathKey(item)),
-          );
-          const validPaths = session.openPaths.filter((item) =>
-            existingSet.has(normalizeDocPathKey(item)),
-          );
-
-          if (validPaths.length > 0) {
-            const restoredActiveId = restoreLazyTabs(
-              validPaths,
-              session.activePath,
+        const prefs = usePreferencesStore.getState();
+        if (prefs.restoreLastSession) {
+          const session = getTabSession(wsRoot);
+          if (session && session.openPaths.length > 0) {
+            const existing = await tauriStorageAdapter.filterExistingPaths(
+              session.openPaths,
             );
-            if (restoredActiveId) {
-              await hydrateTabIfNeeded(restoredActiveId);
+            const existingSet = new Set(
+              existing.map((item) => normalizeDocPathKey(item)),
+            );
+            const validPaths = session.openPaths.filter((item) =>
+              existingSet.has(normalizeDocPathKey(item)),
+            );
+
+            if (validPaths.length > 0) {
+              const restoredActiveId = restoreLazyTabs(
+                validPaths,
+                session.activePath,
+                prefs.defaultEditorMode,
+              );
+              if (restoredActiveId) {
+                await hydrateTabIfNeeded(restoredActiveId);
+              }
+              return;
             }
-            return;
           }
         }
 
         if (fallbackDocPath) {
           clearDocument();
           const payload = await tauriStorageAdapter.readDocument(fallbackDocPath);
-          openDocument(payload);
+          openDocument(payload, usePreferencesStore.getState().defaultEditorMode);
           recordRecentFile(payload.path);
         } else {
           clearDocument();
@@ -331,7 +335,8 @@ export function useWorkspaceActions(
     refreshTree,
     prepareDepartingTab,
     switchToTab,
-    openDocument,
+    openDocument: (payload) =>
+      openDocument(payload, usePreferencesStore.getState().defaultEditorMode),
     recordRecentFile,
     formatStorageError,
     showNotice,
@@ -569,7 +574,7 @@ export function useWorkspaceActions(
     }
     void (async () => {
       await prepareDepartingTab();
-      openUntitled(i18n.untitledName);
+      openUntitled(i18n.untitledName, usePreferencesStore.getState().defaultEditorMode);
     })();
   }, [i18n.untitledName, openUntitled, prepareDepartingTab, workspaceRoot]);
 
@@ -603,7 +608,7 @@ export function useWorkspaceActions(
         const imported = await tauriStorageAdapter.importExternalMarkdown();
         if (!imported) return;
         await prepareDepartingTab();
-        openDocument(imported);
+        openDocument(imported, usePreferencesStore.getState().defaultEditorMode);
         if (workspaceRoot) await refreshTree(workspaceRoot);
         showNotice(i18n.importedNotice);
       } catch (err) {

@@ -122,6 +122,45 @@ export interface I18nMessages {
   updateErrorNotConfigured: string;
   updateErrorNotSupported: string;
   updateClose: string;
+  settingsTitle: string;
+  settingsClose: string;
+  settingsCategoryGeneral: string;
+  settingsCategoryEditor: string;
+  settingsCategoryFiles: string;
+  settingsCategoryAbout: string;
+  themeLightShort: string;
+  themeDarkShort: string;
+  themeSystemShort: string;
+  settingsFontSize: string;
+  settingsFontSizeDesc: string;
+  settingsPageWidth: string;
+  settingsPageWidthCompact: string;
+  settingsPageWidthStandard: string;
+  settingsPageWidthWide: string;
+  settingsPageWidthFull: string;
+  settingsDefaultMode: string;
+  settingsSourceLineWrap: string;
+  settingsSourceLineNumbers: string;
+  settingsAutoSaveDelay: string;
+  settingsDelay500: string;
+  settingsDelay1000: string;
+  settingsDelay3000: string;
+  settingsRestoreSession: string;
+  settingsRestoreSessionDesc: string;
+  settingsClearRecent: string;
+  settingsClearRecentAction: string;
+  settingsClearRecentEmpty: string;
+  settingsClearRecentDone: string;
+  settingsShortcutsTitle: string;
+  shortcutSave: string;
+  shortcutOpenFile: string;
+  shortcutCloseTab: string;
+  shortcutNextTab: string;
+  shortcutPrevTab: string;
+  shortcutJumpTab: string;
+  shortcutToggleOutline: string;
+  shortcutOpenSettings: string;
+  settingsVersionUnknown: string;
 }
 
 export const MESSAGES: Record<AppLocale, I18nMessages> = {
@@ -246,6 +285,45 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     updateErrorNotConfigured: '当前构建尚未配置更新验签公钥，暂不支持应用内自动更新。',
     updateErrorNotSupported: '当前运行环境不支持应用内自动更新，请前往 GitHub Releases 手动下载。',
     updateClose: '关闭',
+    settingsTitle: '设置',
+    settingsClose: '关闭设置',
+    settingsCategoryGeneral: '通用',
+    settingsCategoryEditor: '编辑器',
+    settingsCategoryFiles: '文件与保存',
+    settingsCategoryAbout: '关于与更新',
+    themeLightShort: '浅色',
+    themeDarkShort: '深色',
+    themeSystemShort: '跟随系统',
+    settingsFontSize: '正文字号',
+    settingsFontSizeDesc: '标题与源码视图按比例同步缩放',
+    settingsPageWidth: '阅读行宽',
+    settingsPageWidthCompact: '紧凑',
+    settingsPageWidthStandard: '标准',
+    settingsPageWidthWide: '宽幅',
+    settingsPageWidthFull: '铺满',
+    settingsDefaultMode: '默认视图',
+    settingsSourceLineWrap: '源码自动换行',
+    settingsSourceLineNumbers: '源码显示行号',
+    settingsAutoSaveDelay: '自动保存延迟',
+    settingsDelay500: '0.5 秒',
+    settingsDelay1000: '1 秒',
+    settingsDelay3000: '3 秒',
+    settingsRestoreSession: '恢复上次打开的标签页',
+    settingsRestoreSessionDesc: '启动或切换工作区时恢复上次浏览的文档',
+    settingsClearRecent: '清空最近记录',
+    settingsClearRecentAction: '清空',
+    settingsClearRecentEmpty: '暂无记录',
+    settingsClearRecentDone: '已清空最近打开记录',
+    settingsShortcutsTitle: '常用快捷键',
+    shortcutSave: '保存文档',
+    shortcutOpenFile: '打开文件',
+    shortcutCloseTab: '关闭当前标签',
+    shortcutNextTab: '切换下一个标签',
+    shortcutPrevTab: '切换上一个标签',
+    shortcutJumpTab: '切换到第 1–9 个标签',
+    shortcutToggleOutline: '切换文档大纲',
+    shortcutOpenSettings: '打开设置',
+    settingsVersionUnknown: '未知版本',
   },
   'en-US': {
     appName: 'Nibdown',
@@ -368,5 +446,44 @@ export const MESSAGES: Record<AppLocale, I18nMessages> = {
     updateErrorNotConfigured: 'This build does not have an updater public key configured yet.',
     updateErrorNotSupported: 'In-app updates are not supported in this environment. Please download manually from GitHub Releases.',
     updateClose: 'Close',
+    settingsTitle: 'Settings',
+    settingsClose: 'Close settings',
+    settingsCategoryGeneral: 'General',
+    settingsCategoryEditor: 'Editor',
+    settingsCategoryFiles: 'Files & Storage',
+    settingsCategoryAbout: 'About & Updates',
+    themeLightShort: 'Light',
+    themeDarkShort: 'Dark',
+    themeSystemShort: 'System',
+    settingsFontSize: 'Font Size',
+    settingsFontSizeDesc: 'Headings and source view scale proportionally',
+    settingsPageWidth: 'Page Width',
+    settingsPageWidthCompact: 'Compact',
+    settingsPageWidthStandard: 'Standard',
+    settingsPageWidthWide: 'Wide',
+    settingsPageWidthFull: 'Full',
+    settingsDefaultMode: 'Default View',
+    settingsSourceLineWrap: 'Source Line Wrap',
+    settingsSourceLineNumbers: 'Source Line Numbers',
+    settingsAutoSaveDelay: 'Auto-save Delay',
+    settingsDelay500: '0.5s',
+    settingsDelay1000: '1s',
+    settingsDelay3000: '3s',
+    settingsRestoreSession: 'Restore Open Tabs',
+    settingsRestoreSessionDesc: 'Reopen previous tabs on startup or workspace switch',
+    settingsClearRecent: 'Clear Recent History',
+    settingsClearRecentAction: 'Clear',
+    settingsClearRecentEmpty: 'Empty',
+    settingsClearRecentDone: 'Recent history cleared',
+    settingsShortcutsTitle: 'Keyboard Shortcuts',
+    shortcutSave: 'Save Document',
+    shortcutOpenFile: 'Open File',
+    shortcutCloseTab: 'Close Tab',
+    shortcutNextTab: 'Next Tab',
+    shortcutPrevTab: 'Previous Tab',
+    shortcutJumpTab: 'Jump to Tab 1–9',
+    shortcutToggleOutline: 'Toggle Outline',
+    shortcutOpenSettings: 'Open Settings',
+    settingsVersionUnknown: 'Unknown',
   },
 };

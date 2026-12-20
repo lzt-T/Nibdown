@@ -24,6 +24,7 @@ import {
   EditorView,
   highlightActiveLine,
   keymap,
+  lineNumbers,
   placeholder,
 } from '@codemirror/view';
 import {
@@ -62,6 +63,10 @@ interface SourceEditorProps {
   headings: OutlineHeading[];
   /** 是否为当前激活可见标签（LRU 后台保活标签静默，避免污染大纲高亮） */
   isActive?: boolean;
+  /** 是否开启自动换行 */
+  lineWrap?: boolean;
+  /** 是否显示行号 */
+  showLineNumbers?: boolean;
   initialScrollTop?: number;
   initialScrollSnapshot?: EditorScrollSnapshot | null;
   onChange: (nextValue: string) => void;
@@ -80,6 +85,8 @@ export const SourceEditor = forwardRef<
     isMobile,
     headings,
     isActive = true,
+    lineWrap = true,
+    showLineNumbers = false,
     initialScrollTop = 0,
     initialScrollSnapshot = null,
     onChange,
@@ -197,11 +204,15 @@ export const SourceEditor = forwardRef<
   const initialMobileRef = useRef(isMobile);
   const initialReadOnlyRef = useRef(readOnly);
   const initialPlaceholderRef = useRef(i18n.sourcePlaceholder);
+  const initialLineWrapRef = useRef(lineWrap);
+  const initialShowLineNumbersRef = useRef(showLineNumbers);
 
   const themeCompartmentRef = useRef(new Compartment());
   const highlightCompartmentRef = useRef(new Compartment());
   const readOnlyCompartmentRef = useRef(new Compartment());
   const placeholderCompartmentRef = useRef(new Compartment());
+  const lineWrapCompartmentRef = useRef(new Compartment());
+  const lineNumbersCompartmentRef = useRef(new Compartment());
 
   useEffect(() => {
     const parent = containerRef.current;
@@ -211,7 +222,12 @@ export const SourceEditor = forwardRef<
     const state = EditorState.create({
       doc: initialValueRef.current,
       extensions: [
-        EditorView.lineWrapping,
+        lineWrapCompartmentRef.current.of(
+          initialLineWrapRef.current ? EditorView.lineWrapping : [],
+        ),
+        lineNumbersCompartmentRef.current.of(
+          initialShowLineNumbersRef.current ? lineNumbers() : [],
+        ),
         drawSelection(),
         highlightActiveLine(),
         highlightSelectionMatches(),
@@ -228,7 +244,11 @@ export const SourceEditor = forwardRef<
           ...historyKeymap,
         ]),
         themeCompartmentRef.current.of(
-          createSourceTheme(isDark, initialMobileRef.current),
+          createSourceTheme(
+            isDark,
+            initialMobileRef.current,
+            initialShowLineNumbersRef.current,
+          ),
         ),
         highlightCompartmentRef.current.of(createMarkdownHighlight(isDark)),
         readOnlyCompartmentRef.current.of([
@@ -446,14 +466,34 @@ export const SourceEditor = forwardRef<
     view.dispatch({
       effects: [
         themeCompartmentRef.current.reconfigure(
-          createSourceTheme(isDark, isMobile),
+          createSourceTheme(isDark, isMobile, showLineNumbers),
         ),
         highlightCompartmentRef.current.reconfigure(
           createMarkdownHighlight(isDark),
         ),
       ],
     });
-  }, [theme, isMobile]);
+  }, [theme, isMobile, showLineNumbers]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: lineWrapCompartmentRef.current.reconfigure(
+        lineWrap ? EditorView.lineWrapping : [],
+      ),
+    });
+  }, [lineWrap]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: lineNumbersCompartmentRef.current.reconfigure(
+        showLineNumbers ? lineNumbers() : [],
+      ),
+    });
+  }, [showLineNumbers]);
 
   useEffect(() => {
     const view = viewRef.current;

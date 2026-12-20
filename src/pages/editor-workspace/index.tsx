@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,6 +17,7 @@ import { FileActionDialog } from '@/components/FileActionDialog';
 import { MarkdownEditorPane } from '@/components/MarkdownEditorPane';
 import { MobileDrawer } from '@/components/MobileDrawer';
 import { MobileTabSwitcher } from '@/components/MobileTabSwitcher';
+import { SettingsDialog } from '@/components/SettingsDialog';
 import { SidebarTree } from '@/components/SidebarTree';
 import { TopBar } from '@/components/TopBar';
 import { UnsavedDialog } from '@/components/UnsavedDialog';
@@ -48,7 +50,12 @@ import {
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { cn } from '@/lib/utils';
 import type { DocumentTab } from '@/types/document';
-import type { AppLocale, ResolvedTheme } from '@/types/preferences';
+import {
+  EDITOR_PAGE_WIDTH_MAP,
+  resolveSourceFontSize,
+  type AppLocale,
+  type ResolvedTheme,
+} from '@/types/preferences';
 import type { SidebarTab } from '@/types/workspace';
 
 /** 按需懒加载 CodeMirror 6 源码编辑器，避免增加首屏同步包体积 */
@@ -91,6 +98,8 @@ interface CachedEditorSlotProps {
   theme: ResolvedTheme;
   locale: AppLocale;
   isMobile: boolean;
+  sourceLineWrap: boolean;
+  sourceShowLineNumbers: boolean;
   headings: OutlineHeading[];
   onRegisterNavHandle: (key: string, handle: EditorNavigationHandle | null) => void;
   onUpdateContent: (next: string, tabId: string) => void;
@@ -106,6 +115,8 @@ const CachedEditorSlot = memo(function CachedEditorSlot({
   theme,
   locale,
   isMobile,
+  sourceLineWrap,
+  sourceShowLineNumbers,
   headings,
   onRegisterNavHandle,
   onUpdateContent,
@@ -173,6 +184,8 @@ const CachedEditorSlot = memo(function CachedEditorSlot({
               readOnly={tab.readOnly}
               theme={theme}
               isMobile={isMobile}
+              lineWrap={sourceLineWrap}
+              showLineNumbers={sourceShowLineNumbers}
               headings={isTabActive ? headings : []}
               isActive={isTabActive}
               initialScrollTop={tab.scrollTopSource}
@@ -217,18 +230,19 @@ export function EditorWorkspacePage() {
   const theme = usePreferencesStore((state) => state.theme);
   const resolvedTheme = usePreferencesStore((state) => state.resolvedTheme);
   const locale = usePreferencesStore((state) => state.locale);
+  const editorFontSize = usePreferencesStore((state) => state.editorFontSize);
+  const editorPageWidth = usePreferencesStore((state) => state.editorPageWidth);
+  const sourceLineWrap = usePreferencesStore((state) => state.sourceLineWrap);
+  const sourceShowLineNumbers = usePreferencesStore(
+    (state) => state.sourceShowLineNumbers,
+  );
   const autoSave = usePreferencesStore((state) => state.autoSave);
-  const autoCheckUpdate = usePreferencesStore((state) => state.autoCheckUpdate);
   const recentWorkspaces = usePreferencesStore(
     (state) => state.recentWorkspaces,
   );
   const recentFiles = usePreferencesStore((state) => state.recentFiles);
   const setTheme = usePreferencesStore((state) => state.setTheme);
-  const setLocale = usePreferencesStore((state) => state.setLocale);
   const setAutoSave = usePreferencesStore((state) => state.setAutoSave);
-  const setAutoCheckUpdate = usePreferencesStore(
-    (state) => state.setAutoCheckUpdate,
-  );
   const recordRecentFile = usePreferencesStore(
     (state) => state.recordRecentFile,
   );
@@ -258,6 +272,7 @@ export function EditorWorkspacePage() {
   const requestUpdateInstall = useUpdaterStore((state) => state.requestInstall);
 
   const [cachedTabIds, setCachedTabIds] = useState<string[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const editorMainRef = useRef<HTMLElement | null>(null);
   const navHandlesRef = useRef<Map<string, EditorNavigationHandle>>(new Map());
@@ -514,6 +529,22 @@ export function EditorWorkspacePage() {
     lastWysiwygInputAtRef.current = performance.now();
   }, []);
 
+  const handleOpenSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
+
+  const handleCheckUpdateFromSettings = useCallback(() => {
+    setSettingsOpen(false);
+    // 等设置弹窗卸载帧结束后再打开更新弹窗，避免双层 Radix 焦点锁冲突
+    window.setTimeout(() => {
+      void checkForUpdate({ silent: false });
+    }, 0);
+  }, [checkForUpdate]);
+
+  const handleClearedRecent = useCallback(() => {
+    actions.showNotice(i18n.settingsClearRecentDone);
+  }, [actions.showNotice, i18n.settingsClearRecentDone]);
+
   const emptyHeadings = useMemo<OutlineHeading[]>(() => [], []);
 
   const handleSelectHeading = (heading: OutlineHeading) => {
@@ -547,6 +578,9 @@ export function EditorWorkspacePage() {
     },
     onJumpToTab: (index) => {
       if (!isMobile) actions.jumpToTab(index);
+    },
+    onOpenSettings: () => {
+      if (!isMobile) setSettingsOpen(true);
     },
   });
 
@@ -591,7 +625,7 @@ export function EditorWorkspacePage() {
       saveError={activeTab?.saveError ?? null}
       editorMode={activeEditorMode}
       theme={theme}
-      locale={locale}
+      hasUnreadUpdate={hasUnreadUpdate}
       onToggleNavigation={handleToggleNavigation}
       onOpenFolder={actions.handlePickFolder}
       onOpenFile={actions.handlePickFile}
@@ -608,20 +642,24 @@ export function EditorWorkspacePage() {
       }}
       onToggleAutoSave={setAutoSave}
       onSelectTheme={setTheme}
-      onSelectLocale={setLocale}
-      currentVersion={updateCurrentVersion}
-      autoCheckUpdate={autoCheckUpdate}
-      hasUnreadUpdate={hasUnreadUpdate}
-      onCheckForUpdate={() => {
-        void checkForUpdate({ silent: false });
-      }}
-      onToggleAutoCheckUpdate={setAutoCheckUpdate}
+      onOpenSettings={handleOpenSettings}
     />
+  );
+
+  const editorTypographyStyle = useMemo(
+    () =>
+      ({
+        '--nb-editor-font-size': `${editorFontSize}px`,
+        '--nb-source-font-size': `${resolveSourceFontSize(editorFontSize)}px`,
+        '--nb-editor-max-width': EDITOR_PAGE_WIDTH_MAP[editorPageWidth],
+      }) as CSSProperties,
+    [editorFontSize, editorPageWidth],
   );
 
   const editorMainNode = (
     <main
       ref={editorMainRef}
+      style={editorTypographyStyle}
       className={cn(
         'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-sheet',
         isMobile && 'pb-[var(--nb-safe-area-bottom)]',
@@ -640,6 +678,8 @@ export function EditorWorkspacePage() {
                 theme={resolvedTheme}
                 locale={locale}
                 isMobile={isMobile}
+                sourceLineWrap={sourceLineWrap}
+                sourceShowLineNumbers={sourceShowLineNumbers}
                 headings={isTabActive ? headings : emptyHeadings}
                 onRegisterNavHandle={registerNavHandle}
                 onUpdateContent={updateContent}
@@ -784,8 +824,8 @@ export function EditorWorkspacePage() {
             fileTree={fileTree}
             activeDocPath={activeTab?.path ?? null}
             hasActiveDoc={activeTab !== null}
-            theme={theme}
-            locale={locale}
+            currentVersion={updateCurrentVersion}
+            hasUnreadUpdate={hasUnreadUpdate}
             onSelectTab={setSidebarTab}
             onSelectHeading={handleSelectHeading}
             onSelectFile={(path) => {
@@ -805,8 +845,7 @@ export function EditorWorkspacePage() {
             onExportNote={() => {
               void actions.handleExportNote();
             }}
-            onSelectTheme={setTheme}
-            onSelectLocale={setLocale}
+            onOpenSettings={handleOpenSettings}
           />
 
           <MobileTabSwitcher
@@ -877,6 +916,16 @@ export function EditorWorkspacePage() {
         onOpenReleases={() => {
           void openReleasesFallback();
         }}
+      />
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        isMobile={isMobile}
+        currentVersion={updateCurrentVersion}
+        hasUnreadUpdate={hasUnreadUpdate}
+        onCheckForUpdate={handleCheckUpdateFromSettings}
+        onClearedRecent={handleClearedRecent}
       />
     </div>
   );

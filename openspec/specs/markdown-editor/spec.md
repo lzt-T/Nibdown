@@ -54,12 +54,12 @@ The system SHALL switch the editor into read-only mode when the opened file cann
 The system SHALL provide an auto-save preference enabled by default, persisted across sessions and shared across desktop and mobile, with debounced serialized writes, silent error deduplication, manual retry, and bilingual top-bar status feedback.
 
 #### Scenario: Auto-save enabled by default and persists toggle across sessions
-- **WHEN** the user launches the application for the first time (or with legacy persisted preferences lacking the auto-save setting) and later toggles auto-save from the desktop save dropdown menu or the mobile overflow menu
-- **THEN** auto-save defaults to enabled, updates immediately for the active editing session, and persists the chosen state across restarts
+- **WHEN** the user launches the application for the first time (or with legacy persisted preferences lacking the auto-save setting) and later toggles auto-save from `Settings -> Files & Storage` or the desktop save dropdown quick toggle
+- **THEN** auto-save defaults to enabled, stays synchronized between Settings and the desktop save dropdown, updates immediately for the active editing session, and persists the chosen state across restarts
 
 #### Scenario: Debounced auto-save for disk-backed writable documents
-- **WHEN** auto-save is enabled and the user stops editing a disk-backed, writable Markdown document for 1000 ms
-- **THEN** the system automatically persists the latest serialized Markdown atomically to disk and transitions the top-bar status to saved without interrupting typing, cursor position, or undo history
+- **WHEN** auto-save is enabled and the user stops editing a disk-backed, writable Markdown document for the configured auto-save delay (`500ms`, `1000ms` default, or `3000ms`)
+- **THEN** the system automatically persists the latest serialized Markdown atomically to disk and transitions the top-bar status to saved without interrupting typing, cursor position, or undo history; when auto-save is disabled, the delay selector is inactive
 
 #### Scenario: Isolate auto-save timers and queues per tab
 - **WHEN** the user edits multiple disk-backed writable tabs rapidly and switches between them
@@ -83,7 +83,7 @@ The system SHALL provide an auto-save preference enabled by default, persisted a
 
 #### Scenario: Adaptive bilingual top-bar save control
 - **WHEN** auto-save is enabled on the active disk-backed writable tab versus disabled or on an untitled tab
-- **THEN** the desktop top bar preserves its right-side control rhythm by displaying a calm status dropdown reflecting the active tab (saved, unsaved, saving, or soft-red retry on error) with `Save Now` and the `Auto-save` toggle when auto-save is enabled, or restoring the cobalt primary `Save` split button when auto-save is disabled or the active tab is untitled; the mobile top bar places the `Auto-save` toggle inside the overflow menu and adapts the save icon state accordingly, with synchronized `zh-CN` and `en-US` labels
+- **THEN** the desktop top bar preserves its right-side control rhythm by displaying a calm status dropdown reflecting the active tab (saved, unsaved, saving, or soft-red retry on error) with `Save Now` and the synchronized `Auto-save` quick toggle when auto-save is enabled, or restoring the cobalt primary `Save` split button when auto-save is disabled or the active tab is untitled; the mobile top bar adapts the save icon state accordingly while exposing the `Auto-save` toggle inside `Settings -> Files & Storage` instead of the overflow menu, with synchronized `zh-CN` and `en-US` labels
 
 ### Requirement: Document heading outline and quick navigation
 The system SHALL generate a live, collapsible document outline from `H1`–`H6` Markdown headings, synchronize active-heading highlighting while scrolling, support jumping to any heading in both WYSIWYG and raw source modes, and expose a conflict-free desktop shortcut to toggle the outline panel.
@@ -115,3 +115,22 @@ The system SHALL generate a live, collapsible document outline from `H1`–`H6` 
 #### Scenario: Toggle outline with non-conflicting desktop shortcut
 - **WHEN** a desktop user presses `Ctrl+Shift+L` (or `Cmd+Shift+L` on macOS) while a document is open
 - **THEN** the sidebar opens to the Outline tab when collapsed or on the Files tab, switches back to the Files tab when the Outline tab is already visible, and avoids colliding with editor formatting shortcuts such as `Mod+Shift+O`
+
+### Requirement: Configurable editor typography, layout width, default mode, and source view options
+The system SHALL allow users to configure body font size, desktop reading page width, default view mode for newly opened or created documents, and live source editor display toggles without remounting active editors or losing editing state.
+
+#### Scenario: Adjust body font size proportionally across WYSIWYG and source views
+- **WHEN** the user selects a body font size from `14`, `15`, `16` (default), `18`, or `20` px in `Settings -> Editor`
+- **THEN** the WYSIWYG body text updates immediately with headings, inline code, and math scaling proportionally, and the raw source view updates to `max(12, fontSize - 2)` px so the default `16px` body preserves the `14px` source size
+
+#### Scenario: Adjust reading page width on desktop while keeping mobile full-width
+- **WHEN** a desktop user selects `compact` (`720px`), `standard` (`820px`, default), `wide` (`960px`), or `full` (`100%`) reading page width in `Settings -> Editor`
+- **THEN** both WYSIWYG and raw source content areas update their maximum width live without losing scroll context or undo history, while mobile viewports remain full-width and hide the page width setting
+
+#### Scenario: Apply default editor mode only to newly opened or created tabs
+- **WHEN** the user changes the default editor mode between `wysiwyg` (default) and `source` in `Settings -> Editor` and then opens a new file or creates a new note
+- **THEN** the newly opened or created tab starts in the configured default mode, while tabs that are already open keep their current individual mode unchanged
+
+#### Scenario: Toggle source editor line wrapping and line numbers live
+- **WHEN** the user toggles `Line Wrap` (default enabled) or `Show Line Numbers` (default disabled) in `Settings -> Editor`
+- **THEN** active and newly opened raw source editors apply or remove wrapping and line-number gutters immediately without resetting document text, cursor position, selection, or undo history

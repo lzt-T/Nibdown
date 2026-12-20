@@ -8,23 +8,21 @@ import {
   FilePlus2,
   Folder,
   FolderOpen,
-  Languages,
   Loader2,
   Monitor,
   Moon,
   MoreHorizontal,
   PanelLeft,
   Save,
+  Settings,
   Sun,
   Upload,
 } from 'lucide-react';
 import { SaveControl } from '@/components/TopBar/SaveControl';
-import { UpdateMenuItems } from '@/components/TopBar/UpdateMenuItems';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -41,7 +39,7 @@ import {
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
 import type { DocumentSaveStatus, EditorMode } from '@/types/document';
-import type { AppLocale, ThemePreference } from '@/types/preferences';
+import type { ThemePreference } from '@/types/preferences';
 
 interface TopBarProps {
   isMobile: boolean;
@@ -61,7 +59,7 @@ interface TopBarProps {
   saveError: string | null;
   editorMode: EditorMode;
   theme: ThemePreference;
-  locale: AppLocale;
+  hasUnreadUpdate: boolean;
   onToggleNavigation: () => void;
   onOpenFolder: () => void;
   onOpenFile: () => void;
@@ -72,12 +70,7 @@ interface TopBarProps {
   onSave: () => void;
   onToggleAutoSave: (enabled: boolean) => void;
   onSelectTheme: (theme: ThemePreference) => void;
-  onSelectLocale: (locale: AppLocale) => void;
-  currentVersion: string | null;
-  autoCheckUpdate: boolean;
-  hasUnreadUpdate: boolean;
-  onCheckForUpdate: () => void;
-  onToggleAutoCheckUpdate: (enabled: boolean) => void;
+  onOpenSettings: () => void;
 }
 
 const THEME_ICON_MAP = {
@@ -94,11 +87,6 @@ const THEME_OPTIONS = [
   value: ThemePreference;
   icon: typeof Sun;
 }>;
-
-const LOCALE_OPTIONS: ReadonlyArray<{ value: AppLocale }> = [
-  { value: 'zh-CN' },
-  { value: 'en-US' },
-];
 
 /** 判断当前是否为 Apple 桌面平台以展示对应快捷键修饰符 */
 function isMacPlatform(): boolean {
@@ -122,7 +110,7 @@ export const TopBar = memo(function TopBar({
   saveError,
   editorMode,
   theme,
-  locale,
+  hasUnreadUpdate,
   onToggleNavigation,
   onOpenFolder,
   onOpenFile,
@@ -133,12 +121,7 @@ export const TopBar = memo(function TopBar({
   onSave,
   onToggleAutoSave,
   onSelectTheme,
-  onSelectLocale,
-  currentVersion,
-  autoCheckUpdate,
-  hasUnreadUpdate,
-  onCheckForUpdate,
-  onToggleAutoCheckUpdate,
+  onOpenSettings,
 }: TopBarProps) {
   const i18n = useI18n();
   const ThemeIcon = THEME_ICON_MAP[theme];
@@ -148,10 +131,6 @@ export const TopBar = memo(function TopBar({
     light: i18n.themeLight,
     dark: i18n.themeDark,
     system: i18n.themeSystem,
-  };
-  const localeLabelMap: Record<AppLocale, string> = {
-    'zh-CN': i18n.localeZhCN,
-    'en-US': i18n.localeEnUS,
   };
 
   const modeSwitcher = docName ? (
@@ -339,52 +318,20 @@ export const TopBar = memo(function TopBar({
                 <span>{i18n.exportNote}</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-
-              <DropdownMenuCheckboxItem
-                checked={autoSave}
-                onCheckedChange={(checked) => onToggleAutoSave(checked === true)}
+              <DropdownMenuItem
+                onSelect={() => {
+                  window.setTimeout(onOpenSettings, 0);
+                }}
               >
-                <span>{i18n.autoSave}</span>
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-
-              {/* 移动端使用单层扁平单选组，避免横向二级子菜单在窄屏下被遮挡或难以触控 */}
-              <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={theme}
-                onValueChange={(value) =>
-                  onSelectTheme(value as ThemePreference)
-                }
-              >
-                {THEME_OPTIONS.map(({ value, icon: Icon }) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    <Icon />
-                    <span>{themeLabelMap[value]}</span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-
-              <DropdownMenuLabel>{i18n.languageMenu}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={locale}
-                onValueChange={(value) => onSelectLocale(value as AppLocale)}
-              >
-                {LOCALE_OPTIONS.map(({ value }) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    <span>{localeLabelMap[value]}</span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-
-              <DropdownMenuSeparator />
-              <UpdateMenuItems
-                currentVersion={currentVersion}
-                autoCheckUpdate={autoCheckUpdate}
-                hasUnreadUpdate={hasUnreadUpdate}
-                onCheckForUpdate={onCheckForUpdate}
-                onToggleAutoCheckUpdate={onToggleAutoCheckUpdate}
-              />
+                <Settings />
+                <span className="flex-1">{i18n.settingsTitle}</span>
+                {hasUnreadUpdate && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-accent-brand"
+                    aria-hidden="true"
+                  />
+                )}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -544,41 +491,6 @@ export const TopBar = memo(function TopBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="px-2 font-normal"
-                  aria-label={i18n.languageMenu}
-                >
-                  <Languages className="size-[15px]" />
-                  <span>{locale === 'zh-CN' ? '中文' : 'EN'}</span>
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>{i18n.languageMenu}</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent
-            align="end"
-            onCloseAutoFocus={(event) => event.preventDefault()}
-          >
-            <DropdownMenuLabel>{i18n.languageMenu}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={locale}
-              onValueChange={(value) => onSelectLocale(value as AppLocale)}
-            >
-              {LOCALE_OPTIONS.map(({ value }) => (
-                <DropdownMenuRadioItem key={value} value={value}>
-                  <span>{localeLabelMap[value]}</span>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
         {docName && (
           <SaveControl
             hasDocPath={hasDocPath}
@@ -593,42 +505,31 @@ export const TopBar = memo(function TopBar({
           />
         )}
 
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="relative"
-                  aria-label={i18n.moreActions}
-                >
-                  <MoreHorizontal className="size-4" />
-                  {hasUnreadUpdate && (
-                    <span
-                      className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-brand"
-                      aria-hidden="true"
-                    />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>{i18n.moreActions}</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent
-            align="end"
-            className="min-w-[208px]"
-            onCloseAutoFocus={(event) => event.preventDefault()}
-          >
-            <UpdateMenuItems
-              currentVersion={currentVersion}
-              autoCheckUpdate={autoCheckUpdate}
-              hasUnreadUpdate={hasUnreadUpdate}
-              onCheckForUpdate={onCheckForUpdate}
-              onToggleAutoCheckUpdate={onToggleAutoCheckUpdate}
-            />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="relative"
+              onClick={onOpenSettings}
+              aria-label={i18n.settingsTitle}
+            >
+              <Settings className="size-[15px]" />
+              {hasUnreadUpdate && (
+                <span
+                  className="absolute top-1 right-1 size-1.5 rounded-full bg-accent-brand"
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <span>{i18n.settingsTitle}</span>
+            <kbd className="rounded-[4px] bg-surface px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+              {modKey},
+            </kbd>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </header>
   );

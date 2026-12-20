@@ -19,6 +19,7 @@ interface TabSaveRuntime {
   queuedTrigger: SaveTrigger;
   notifiedError: boolean;
   lastScheduledContent: string | null;
+  lastScheduledDelay: number | null;
   lastScheduledSessionKey: number;
   lastObservedContent: string;
   cancelled: boolean;
@@ -70,6 +71,7 @@ function createRuntime(initialContent = '', sessionKey = 0): TabSaveRuntime {
     queuedTrigger: 'auto',
     notifiedError: false,
     lastScheduledContent: null,
+    lastScheduledDelay: null,
     lastScheduledSessionKey: sessionKey,
     lastObservedContent: initialContent,
     cancelled: false,
@@ -87,6 +89,7 @@ function canAutoSaveTab(tab: DocumentTab | undefined): tab is DocumentTab & { pa
 /** 管理按标签 ID 隔离的防抖自动保存、单飞串行写入队列、批量 Flush 与失败去重 */
 export function useAutoSave(options: UseAutoSaveOptions): AutoSaveController {
   const autoSave = usePreferencesStore((state) => state.autoSave);
+  const autoSaveDelayMs = usePreferencesStore((state) => state.autoSaveDelayMs);
   const tabs = useDocumentStore((state) => state.tabs);
 
   const optionsRef = useRef(options);
@@ -120,6 +123,7 @@ export function useAutoSave(options: UseAutoSaveOptions): AutoSaveController {
         if (!runtime) continue;
         clearTabTimer(runtime);
         runtime.lastScheduledContent = null;
+        runtime.lastScheduledDelay = null;
         if (!runtime.inFlight) {
           runtime.queuedFollowUp = false;
           runtime.queuedTrigger = 'auto';
@@ -368,7 +372,7 @@ export function useAutoSave(options: UseAutoSaveOptions): AutoSaveController {
       }
     }
 
-    const delay = optionsRef.current.debounceMs ?? AUTO_SAVE_DEBOUNCE_MS;
+    const delay = optionsRef.current.debounceMs ?? autoSaveDelayMs;
 
     for (const tab of tabs) {
       const runtime = getOrCreateRuntime(tab.id);
@@ -378,6 +382,7 @@ export function useAutoSave(options: UseAutoSaveOptions): AutoSaveController {
         clearTabTimer(runtime);
         runtime.lastScheduledSessionKey = tab.sessionKey;
         runtime.lastScheduledContent = null;
+        runtime.lastScheduledDelay = null;
         runtime.lastObservedContent = tab.currentMarkdown;
         runtime.notifiedError = false;
       } else if (runtime.lastObservedContent !== tab.currentMarkdown) {
@@ -395,6 +400,7 @@ export function useAutoSave(options: UseAutoSaveOptions): AutoSaveController {
       if (!shouldSchedule) {
         clearTabTimer(runtime);
         runtime.lastScheduledContent = null;
+        runtime.lastScheduledDelay = null;
         continue;
       }
 
@@ -403,21 +409,24 @@ export function useAutoSave(options: UseAutoSaveOptions): AutoSaveController {
         continue;
       }
 
-      // 仅在该标签内容发生变化或尚未挂起定时器时重设其防抖，避免影响其他标签节奏
+      // 仅在该标签内容、防抖延迟发生变化或尚未挂起定时器时重设其防抖，避免影响其他标签节奏
       if (
         runtime.lastScheduledContent !== tab.currentMarkdown ||
+        runtime.lastScheduledDelay !== delay ||
         runtime.timer === null
       ) {
         clearTabTimer(runtime);
         runtime.lastScheduledContent = tab.currentMarkdown;
+        runtime.lastScheduledDelay = delay;
         runtime.timer = window.setTimeout(() => {
           runtime.timer = null;
           runtime.lastScheduledContent = null;
+          runtime.lastScheduledDelay = null;
           void runBackedSaveQueue(tab.id, 'auto', false);
         }, delay);
       }
     }
-  }, [autoSave, clearTabTimer, getOrCreateRuntime, runBackedSaveQueue, tabs]);
+  }, [autoSave, autoSaveDelayMs, clearTabTimer, getOrCreateRuntime, runBackedSaveQueue, tabs]);
 
   // 从关闭切换为开启时，立即对所有已落盘可写脏标签触发一次自动保存
   useEffect(() => {

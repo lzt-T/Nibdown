@@ -25,11 +25,15 @@ interface DocumentState {
   tabs: DocumentTab[];
   activeTabId: string | null;
   /** 将已读取的磁盘文档打开为永久标签；若路径已打开则直接激活并按需水合 */
-  openDocument: (payload: DocumentPayload) => string;
+  openDocument: (payload: DocumentPayload, initialMode?: EditorMode) => string;
   /** 新建未命名永久标签并激活 */
-  openUntitled: (name: string) => string;
+  openUntitled: (name: string, initialMode?: EditorMode) => string;
   /** 使用已校验存在的路径集合恢复懒加载占位标签列表 */
-  restoreLazyTabs: (paths: string[], activePath: string | null) => string | null;
+  restoreLazyTabs: (
+    paths: string[],
+    activePath: string | null,
+    initialMode?: EditorMode,
+  ) => string | null;
   /** 将懒加载占位标签水合为完整磁盘文档内容 */
   hydrateTab: (tabId: string, payload: DocumentPayload) => void;
   /** 激活指定标签 */
@@ -154,14 +158,18 @@ function resolveTargetTabId(
   return tabId ?? state.activeTabId;
 }
 
-function createLoadedTab(payload: DocumentPayload, id = createTabId()): DocumentTab {
+function createLoadedTab(
+  payload: DocumentPayload,
+  initialMode: EditorMode = 'wysiwyg',
+  id = createTabId(),
+): DocumentTab {
   return {
     id,
     path: payload.path,
     name: payload.name,
     parentDir: payload.parentDir,
     readOnly: payload.readOnly,
-    editorMode: 'wysiwyg',
+    editorMode: initialMode,
     savedMarkdown: payload.content,
     currentMarkdown: payload.content,
     isDirty: false,
@@ -179,7 +187,10 @@ function createLoadedTab(payload: DocumentPayload, id = createTabId()): Document
   };
 }
 
-function createLazyTab(filePath: string): DocumentTab {
+function createLazyTab(
+  filePath: string,
+  initialMode: EditorMode = 'wysiwyg',
+): DocumentTab {
   const { name, parentDir } = splitPathMeta(filePath);
   return {
     id: createTabId(),
@@ -187,7 +198,7 @@ function createLazyTab(filePath: string): DocumentTab {
     name,
     parentDir,
     readOnly: false,
-    editorMode: 'wysiwyg',
+    editorMode: initialMode,
     savedMarkdown: '',
     currentMarkdown: '',
     isDirty: false,
@@ -210,7 +221,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   tabs: [],
   activeTabId: null,
 
-  openDocument(payload) {
+  openDocument(payload, initialMode = 'wysiwyg') {
     const targetKey = normalizeDocPathKey(payload.path);
     const existing = get().tabs.find(
       (tab) => tab.path !== null && normalizeDocPathKey(tab.path) === targetKey,
@@ -252,7 +263,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       return existing.id;
     }
 
-    const newTab = createLoadedTab(payload);
+    const newTab = createLoadedTab(payload, initialMode);
     set((state) => ({
       tabs: [...state.tabs, newTab],
       activeTabId: newTab.id,
@@ -260,14 +271,14 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
     return newTab.id;
   },
 
-  openUntitled(name) {
+  openUntitled(name, initialMode = 'wysiwyg') {
     const newTab: DocumentTab = {
       id: createTabId(),
       path: null,
       name,
       parentDir: '',
       readOnly: false,
-      editorMode: 'wysiwyg',
+      editorMode: initialMode,
       savedMarkdown: '',
       currentMarkdown: '',
       isDirty: false,
@@ -290,7 +301,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
     return newTab.id;
   },
 
-  restoreLazyTabs(paths, activePath) {
+  restoreLazyTabs(paths, activePath, initialMode = 'wysiwyg') {
     const seen = new Set<string>();
     const restored: DocumentTab[] = [];
     for (const rawPath of paths) {
@@ -298,7 +309,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       const key = normalizeDocPathKey(rawPath);
       if (seen.has(key)) continue;
       seen.add(key);
-      restored.push(createLazyTab(rawPath));
+      restored.push(createLazyTab(rawPath, initialMode));
     }
     if (restored.length === 0) {
       set({ tabs: [], activeTabId: null });

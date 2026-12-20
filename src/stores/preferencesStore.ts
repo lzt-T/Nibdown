@@ -1,11 +1,21 @@
 import { create } from 'zustand';
 import { normalizeDocPathKey } from '@/stores/documentStore';
-import type {
-  AppLocale,
-  PersistedTabSession,
-  RecentItem,
-  ResolvedTheme,
-  ThemePreference,
+import type { EditorMode } from '@/types/document';
+import {
+  AUTO_SAVE_DELAY_OPTIONS,
+  DEFAULT_AUTO_SAVE_DELAY_MS,
+  DEFAULT_EDITOR_FONT_SIZE,
+  DEFAULT_EDITOR_PAGE_WIDTH,
+  EDITOR_FONT_SIZE_OPTIONS,
+  EDITOR_PAGE_WIDTH_OPTIONS,
+  type AppLocale,
+  type AutoSaveDelayMs,
+  type EditorFontSize,
+  type EditorPageWidth,
+  type PersistedTabSession,
+  type RecentItem,
+  type ResolvedTheme,
+  type ThemePreference,
 } from '@/types/preferences';
 
 const STORAGE_KEY = 'nibdown.preferences.v1';
@@ -20,7 +30,14 @@ export const MAX_TABS_PER_SESSION = 30;
 interface PersistedPreferences {
   theme: ThemePreference;
   locale: AppLocale;
+  editorFontSize: EditorFontSize;
+  editorPageWidth: EditorPageWidth;
+  defaultEditorMode: EditorMode;
+  sourceLineWrap: boolean;
+  sourceShowLineNumbers: boolean;
   autoSave: boolean;
+  autoSaveDelayMs: AutoSaveDelayMs;
+  restoreLastSession: boolean;
   autoCheckUpdate: boolean;
   skippedUpdateVersion: string | null;
   recentWorkspaces: RecentItem[];
@@ -33,11 +50,20 @@ interface PreferencesState extends PersistedPreferences {
   setTheme: (theme: ThemePreference) => void;
   setResolvedTheme: (resolved: ResolvedTheme) => void;
   setLocale: (locale: AppLocale) => void;
+  setEditorFontSize: (editorFontSize: EditorFontSize) => void;
+  setEditorPageWidth: (editorPageWidth: EditorPageWidth) => void;
+  setDefaultEditorMode: (defaultEditorMode: EditorMode) => void;
+  setSourceLineWrap: (sourceLineWrap: boolean) => void;
+  setSourceShowLineNumbers: (sourceShowLineNumbers: boolean) => void;
   setAutoSave: (autoSave: boolean) => void;
+  setAutoSaveDelayMs: (autoSaveDelayMs: AutoSaveDelayMs) => void;
+  setRestoreLastSession: (restoreLastSession: boolean) => void;
   setAutoCheckUpdate: (autoCheckUpdate: boolean) => void;
   setSkippedUpdateVersion: (version: string | null) => void;
   recordRecentWorkspace: (path: string) => void;
   recordRecentFile: (path: string) => void;
+  /** 清空最近打开的工作区与文件记录 */
+  clearRecentHistory: () => void;
   pruneRecentPaths: (existingPaths: Set<string>) => void;
   /** 读取指定工作区（或独立上下文）的持久化标签会话 */
   getTabSession: (workspaceRoot: string | null) => PersistedTabSession | null;
@@ -102,7 +128,14 @@ function loadPersistedPreferences(): PersistedPreferences {
   const fallback: PersistedPreferences = {
     theme: 'system',
     locale: 'zh-CN',
+    editorFontSize: DEFAULT_EDITOR_FONT_SIZE,
+    editorPageWidth: DEFAULT_EDITOR_PAGE_WIDTH,
+    defaultEditorMode: 'wysiwyg',
+    sourceLineWrap: true,
+    sourceShowLineNumbers: false,
     autoSave: true,
+    autoSaveDelayMs: DEFAULT_AUTO_SAVE_DELAY_MS,
+    restoreLastSession: true,
     autoCheckUpdate: true,
     skippedUpdateVersion: null,
     recentWorkspaces: [],
@@ -124,8 +157,41 @@ function loadPersistedPreferences(): PersistedPreferences {
         parsed.locale === 'zh-CN' || parsed.locale === 'en-US'
           ? parsed.locale
           : 'zh-CN',
+      // 新增排版与编辑器字段通过白名单校验，兼容旧版与异常本地数据
+      editorFontSize: EDITOR_FONT_SIZE_OPTIONS.includes(
+        parsed.editorFontSize as EditorFontSize,
+      )
+        ? (parsed.editorFontSize as EditorFontSize)
+        : DEFAULT_EDITOR_FONT_SIZE,
+      editorPageWidth: EDITOR_PAGE_WIDTH_OPTIONS.includes(
+        parsed.editorPageWidth as EditorPageWidth,
+      )
+        ? (parsed.editorPageWidth as EditorPageWidth)
+        : DEFAULT_EDITOR_PAGE_WIDTH,
+      defaultEditorMode:
+        parsed.defaultEditorMode === 'wysiwyg' ||
+        parsed.defaultEditorMode === 'source'
+          ? parsed.defaultEditorMode
+          : 'wysiwyg',
+      sourceLineWrap:
+        typeof parsed.sourceLineWrap === 'boolean'
+          ? parsed.sourceLineWrap
+          : true,
+      sourceShowLineNumbers:
+        typeof parsed.sourceShowLineNumbers === 'boolean'
+          ? parsed.sourceShowLineNumbers
+          : false,
       // 缺失或非布尔值时默认开启自动保存，兼容旧版偏好数据结构
       autoSave: typeof parsed.autoSave === 'boolean' ? parsed.autoSave : true,
+      autoSaveDelayMs: AUTO_SAVE_DELAY_OPTIONS.includes(
+        parsed.autoSaveDelayMs as AutoSaveDelayMs,
+      )
+        ? (parsed.autoSaveDelayMs as AutoSaveDelayMs)
+        : DEFAULT_AUTO_SAVE_DELAY_MS,
+      restoreLastSession:
+        typeof parsed.restoreLastSession === 'boolean'
+          ? parsed.restoreLastSession
+          : true,
       // 缺失或非布尔值时默认开启自动检查更新，兼容旧版偏好数据结构
       autoCheckUpdate:
         typeof parsed.autoCheckUpdate === 'boolean'
@@ -161,7 +227,14 @@ function toPersistedSnapshot(state: PreferencesState): PersistedPreferences {
   return {
     theme: state.theme,
     locale: state.locale,
+    editorFontSize: state.editorFontSize,
+    editorPageWidth: state.editorPageWidth,
+    defaultEditorMode: state.defaultEditorMode,
+    sourceLineWrap: state.sourceLineWrap,
+    sourceShowLineNumbers: state.sourceShowLineNumbers,
     autoSave: state.autoSave,
+    autoSaveDelayMs: state.autoSaveDelayMs,
+    restoreLastSession: state.restoreLastSession,
     autoCheckUpdate: state.autoCheckUpdate,
     skippedUpdateVersion: state.skippedUpdateVersion,
     recentWorkspaces: state.recentWorkspaces,
@@ -214,8 +287,43 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     persistPreferences(toPersistedSnapshot(get()));
   },
 
+  setEditorFontSize(editorFontSize) {
+    set({ editorFontSize });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setEditorPageWidth(editorPageWidth) {
+    set({ editorPageWidth });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setDefaultEditorMode(defaultEditorMode) {
+    set({ defaultEditorMode });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setSourceLineWrap(sourceLineWrap) {
+    set({ sourceLineWrap });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setSourceShowLineNumbers(sourceShowLineNumbers) {
+    set({ sourceShowLineNumbers });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
   setAutoSave(autoSave) {
     set({ autoSave });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setAutoSaveDelayMs(autoSaveDelayMs) {
+    set({ autoSaveDelayMs });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  setRestoreLastSession(restoreLastSession) {
+    set({ restoreLastSession });
     persistPreferences(toPersistedSnapshot(get()));
   },
 
@@ -242,6 +350,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   recordRecentFile(path) {
     const next = upsertRecentList(get().recentFiles, path);
     set({ recentFiles: next });
+    persistPreferences(toPersistedSnapshot(get()));
+  },
+
+  clearRecentHistory() {
+    set({ recentWorkspaces: [], recentFiles: [] });
     persistPreferences(toPersistedSnapshot(get()));
   },
 

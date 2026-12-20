@@ -94,8 +94,6 @@ describe('mobile drawer animation & re-render isolation', () => {
             fileTree={[]}
             activeDocPath={null}
             hasActiveDoc={false}
-            theme="light"
-            locale="zh-CN"
             onSelectTab={noop}
             onSelectHeading={noop}
             onSelectFile={noop}
@@ -104,8 +102,7 @@ describe('mobile drawer animation & re-render isolation', () => {
             onDeleteEntry={noop}
             onImportNote={noop}
             onExportNote={noop}
-            onSelectTheme={noop}
-            onSelectLocale={noop}
+            onOpenSettings={noop}
           />
           <MobileTabSwitcher
             tabs={[]}

@@ -60,6 +60,7 @@ describe('useAutoSave', () => {
     window.localStorage.clear();
     useDocumentStore.getState().clearDocument();
     usePreferencesStore.getState().setAutoSave(true);
+    usePreferencesStore.getState().setAutoSaveDelayMs(1000);
   });
 
   afterEach(() => {
@@ -490,6 +491,58 @@ describe('useAutoSave', () => {
       useDocumentStore.getState().tabs.find((tab) => tab.id === idA)?.isDirty,
     ).toBe(false);
     expect(selectActiveTab(useDocumentStore.getState())?.name).toBe('b.md');
+
+    mounted.unmount();
+  });
+
+  it('respects configurable autoSaveDelayMs preference for debounced writes', async () => {
+    const writeDocument = vi.fn().mockResolvedValue('D:/Notes/delay.md');
+    const mounted = mountAutoSave({
+      writeDocument,
+      translateError: (err) => String(err),
+      onErrorNotice: vi.fn(),
+    });
+
+    act(() => {
+      usePreferencesStore.getState().setAutoSaveDelayMs(500);
+      useDocumentStore.getState().openDocument({
+        path: 'D:/Notes/delay.md',
+        name: 'delay.md',
+        parentDir: 'D:/Notes',
+        content: 'init',
+        readOnly: false,
+      });
+      useDocumentStore.getState().setEditorMode('source');
+      useDocumentStore.getState().updateContent('fast-save');
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(490);
+    });
+    expect(writeDocument).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(writeDocument).toHaveBeenCalledTimes(1);
+    expect(writeDocument).toHaveBeenCalledWith('D:/Notes/delay.md', 'fast-save');
+
+    // 切换为 3000ms 后需等待完整 3000ms 才落盘
+    act(() => {
+      usePreferencesStore.getState().setAutoSaveDelayMs(3000);
+      useDocumentStore.getState().updateContent('slow-save');
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2900);
+    });
+    expect(writeDocument).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(writeDocument).toHaveBeenCalledTimes(2);
+    expect(writeDocument).toHaveBeenLastCalledWith('D:/Notes/delay.md', 'slow-save');
 
     mounted.unmount();
   });
