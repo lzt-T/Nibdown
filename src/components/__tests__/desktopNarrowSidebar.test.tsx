@@ -23,12 +23,11 @@ const sampleTree: WorkspaceNode[] = [
 
 const sampleHeadings: OutlineHeading[] = [
   {
+    id: 'heading-0',
     index: 0,
     level: 1,
     text: '环境配置',
     line: 1,
-    from: 0,
-    to: 6,
   },
 ];
 
