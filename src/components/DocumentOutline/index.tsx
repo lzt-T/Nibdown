@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/useI18n';
 import { cn } from '@/lib/utils';
+import { useDocumentStore } from '@/stores/documentStore';
 import {
   buildOutlineTreeNodes,
   getCollapseAllIndices,
@@ -19,8 +20,10 @@ import {
 interface DocumentOutlineProps {
   /** 解析后的文档标题列表 */
   headings: OutlineHeading[];
-  /** 当前阅读位置高亮的标题出现序号（0-based） */
-  activeIndex: number | null;
+  /** 显式受控高亮索引；未传入时按 activeTabId 自动细粒度订阅 documentStore */
+  activeIndex?: number | null;
+  /** 当前文档标签 ID，用于细粒度订阅高亮索引并避免壳层重渲染 */
+  activeTabId?: string | null;
   /** 点击某一项标题时触发跳转回调 */
   onSelectHeading: (heading: OutlineHeading) => void;
   /** 展示场景：桌面侧栏自带等高对齐固定子栏，移动端抽屉仅在需要时渲染操作行 */
@@ -31,10 +34,24 @@ interface DocumentOutlineProps {
 export function DocumentOutline({
   headings,
   activeIndex,
+  activeTabId = null,
   onSelectHeading,
   variant = 'sidebar',
 }: DocumentOutlineProps) {
   const i18n = useI18n();
+  const storeActiveIndex = useDocumentStore((state) =>
+    activeTabId ? (state.activeHeadingByTabId[activeTabId] ?? null) : null,
+  );
+  const rawActiveIndex =
+    activeIndex !== undefined ? activeIndex : storeActiveIndex;
+  const normalizedActiveIndex =
+    rawActiveIndex !== null &&
+    rawActiveIndex >= 0 &&
+    rawActiveIndex < headings.length
+      ? rawActiveIndex
+      : headings.length > 0
+        ? 0
+        : null;
   const [collapsedIndices, setCollapsedIndices] = useState<Set<number>>(
     () => new Set(),
   );
@@ -77,7 +94,7 @@ export function DocumentOutline({
   }, [nodes, collapsedIndices]);
 
   const visibleActiveIndex = resolveVisibleActiveHeadingIndex(
-    activeIndex,
+    normalizedActiveIndex,
     nodes,
     collapsedIndices,
   );

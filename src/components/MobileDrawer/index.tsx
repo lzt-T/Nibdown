@@ -30,7 +30,8 @@ interface MobileDrawerProps {
   activeTab: SidebarTab;
   docSessionKey: string | number;
   headings: OutlineHeading[];
-  activeHeadingIndex: number | null;
+  /** 当前文档标签 ID，透传给大纲组件以细粒度订阅高亮索引 */
+  activeTabId?: string | null;
   workspaceRoot: string | null;
   fileTree: WorkspaceNode[];
   activeDocPath: string | null;
@@ -68,7 +69,7 @@ export function MobileDrawer({
   activeTab,
   docSessionKey,
   headings,
-  activeHeadingIndex,
+  activeTabId = null,
   workspaceRoot,
   fileTree,
   activeDocPath,
@@ -194,7 +195,7 @@ export function MobileDrawer({
               key={docSessionKey}
               variant="drawer"
               headings={headings}
-              activeIndex={activeHeadingIndex}
+              activeTabId={activeTabId}
               onSelectHeading={(heading) =>
                 openActionAfterClose(() => onSelectHeading(heading))
               }

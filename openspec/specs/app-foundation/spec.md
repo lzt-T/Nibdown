@@ -52,6 +52,10 @@ The system SHALL adapt its workspace navigation, toolbar layout, and viewport sp
 - **WHEN** the viewport runs in mobile layout mode
 - **THEN** the top action bar keeps navigation, note creation, mode switching, and saving directly accessible while grouping secondary actions (import, export, theme selection, and language selection) into an overflow menu
 
+#### Scenario: Touch mobile viewports use native auto-hiding overlay scrollbars
+- **WHEN** the application runs on a touch-primary mobile viewport (lacking fine-pointer hover capability)
+- **THEN** custom thin desktop scrollbar styles (`scrollbar-width`, `scrollbar-color`, and `::-webkit-scrollbar`) SHALL NOT be applied so the platform WebView renders native auto-hiding overlay scrollbars that reserve zero permanent layout width and follow the resolved light/dark `color-scheme`, while fine-pointer desktop viewports retain the custom thin scrollbar appearance
+
 ### Requirement: Mobile virtual keyboard avoidance
 The system SHALL adjust the active editor viewport when an on-screen virtual keyboard opens or resizes on mobile devices.
 

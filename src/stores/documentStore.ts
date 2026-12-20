@@ -24,6 +24,8 @@ export interface MarkSavedGuard {
 interface DocumentState {
   tabs: DocumentTab[];
   activeTabId: string | null;
+  /** 独立维护各标签的大纲高亮索引，避免滚动跨标题时克隆 tabs 触发整页重渲染 */
+  activeHeadingByTabId: Record<string, number | null>;
   /** 将已读取的磁盘文档打开为永久标签；若路径已打开则直接激活并按需水合 */
   openDocument: (payload: DocumentPayload, initialMode?: EditorMode) => string;
   /** 新建未命名永久标签并激活 */
@@ -142,6 +144,21 @@ function rewritePathPrefix(
   return `${cleanNew}${suffix}`;
 }
 
+/** 从高亮索引映射中移除指定标签键；未命中任何键时保持原引用 */
+function omitActiveHeadings(
+  map: Record<string, number | null>,
+  ids: Iterable<string>,
+): Record<string, number | null> {
+  let next: Record<string, number | null> | null = null;
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(map, id)) {
+      if (!next) next = { ...map };
+      delete next[id];
+    }
+  }
+  return next ?? map;
+}
+
 /** 选择当前激活的标签对象（无激活文档时返回 null） */
 export function selectActiveTab(
   state: Pick<DocumentState, 'tabs' | 'activeTabId'>,
@@ -179,7 +196,6 @@ function createLoadedTab(
     scrollTopSource: 0,
     scrollAnchorWysiwyg: null,
     scrollAnchorSource: null,
-    activeHeadingIndex: null,
     loaded: true,
     sessionKey: 1,
     sourceEntrySnapshot: payload.content,
@@ -208,7 +224,6 @@ function createLazyTab(
     scrollTopSource: 0,
     scrollAnchorWysiwyg: null,
     scrollAnchorSource: null,
-    activeHeadingIndex: null,
     loaded: false,
     sessionKey: 0,
     sourceEntrySnapshot: '',
@@ -220,6 +235,7 @@ function createLazyTab(
 export const useDocumentStore = create<DocumentState>((set, get) => ({
   tabs: [],
   activeTabId: null,
+  activeHeadingByTabId: {},
 
   openDocument(payload, initialMode = 'wysiwyg') {
     const targetKey = normalizeDocPathKey(payload.path);
@@ -228,9 +244,9 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
     );
 
     if (existing) {
-      set((state) => ({
-        activeTabId: existing.id,
-        tabs: state.tabs.map((tab) => {
+      set((state) => {
+        let reloaded = false;
+        const nextTabs = state.tabs.map((tab) => {
           if (tab.id !== existing.id) return tab;
           // 已加载且存在未保存修改时保留内存草稿，仅激活该标签
           if (tab.loaded && tab.isDirty) return tab;
@@ -243,6 +259,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
           ) {
             return tab;
           }
+          reloaded = true;
           return {
             ...tab,
             path: payload.path,
@@ -252,14 +269,26 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
             savedMarkdown: payload.content,
             currentMarkdown: payload.content,
             isDirty: false,
-            saveStatus: 'idle',
+            saveStatus: 'idle' as DocumentSaveStatus,
             saveError: null,
             loaded: true,
             sessionKey: tab.sessionKey + 1,
             sourceEntrySnapshot: payload.content,
           };
-        }),
-      }));
+        });
+        return {
+          activeTabId: existing.id,
+          tabs: nextTabs,
+          ...(reloaded
+            ? {
+                activeHeadingByTabId: omitActiveHeadings(
+                  state.activeHeadingByTabId,
+                  [existing.id],
+                ),
+              }
+            : {}),
+        };
+      });
       return existing.id;
     }
 
@@ -288,7 +317,6 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       scrollTopSource: 0,
       scrollAnchorWysiwyg: null,
       scrollAnchorSource: null,
-      activeHeadingIndex: null,
       loaded: true,
       sessionKey: 1,
       sourceEntrySnapshot: '',
@@ -312,7 +340,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       restored.push(createLazyTab(rawPath, initialMode));
     }
     if (restored.length === 0) {
-      set({ tabs: [], activeTabId: null });
+      set({ tabs: [], activeTabId: null, activeHeadingByTabId: {} });
       return null;
     }
     const activeKey = activePath ? normalizeDocPathKey(activePath) : null;
@@ -322,12 +350,15 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         )
       : undefined;
     const nextActiveId = matched ? matched.id : restored[0].id;
-    set({ tabs: restored, activeTabId: nextActiveId });
+    set({ tabs: restored, activeTabId: nextActiveId, activeHeadingByTabId: {} });
     return nextActiveId;
   },
 
   hydrateTab(tabId, payload) {
     set((state) => ({
+      activeHeadingByTabId: omitActiveHeadings(state.activeHeadingByTabId, [
+        tabId,
+      ]),
       tabs: state.tabs.map((tab) => {
         if (tab.id !== tabId) return tab;
         return {
@@ -364,10 +395,16 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       if (nextTabs.length === prevTabs.length) return state;
 
       if (!state.activeTabId || !closeSet.has(state.activeTabId)) {
-        return { tabs: nextTabs };
+        return {
+          tabs: nextTabs,
+          activeHeadingByTabId: omitActiveHeadings(
+            state.activeHeadingByTabId,
+            closeSet,
+          ),
+        };
       }
       if (nextTabs.length === 0) {
-        return { tabs: [], activeTabId: null };
+        return { tabs: [], activeTabId: null, activeHeadingByTabId: {} };
       }
 
       const closedIndex = prevTabs.findIndex((tab) => tab.id === state.activeTabId);
@@ -390,6 +427,10 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       return {
         tabs: nextTabs,
         activeTabId: nextActiveId ?? nextTabs[0].id,
+        activeHeadingByTabId: omitActiveHeadings(
+          state.activeHeadingByTabId,
+          closeSet,
+        ),
       };
     });
   },
@@ -530,12 +571,15 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
 
   setTabActiveHeading(tabId, headingIndex) {
     set((state) => {
-      const target = state.tabs.find((tab) => tab.id === tabId);
-      if (!target || target.activeHeadingIndex === headingIndex) return state;
+      const exists = state.tabs.some((tab) => tab.id === tabId);
+      if (!exists) return state;
+      const current = state.activeHeadingByTabId[tabId] ?? null;
+      if (current === headingIndex) return state;
       return {
-        tabs: state.tabs.map((tab) =>
-          tab.id === tabId ? { ...tab, activeHeadingIndex: headingIndex } : tab,
-        ),
+        activeHeadingByTabId: {
+          ...state.activeHeadingByTabId,
+          [tabId]: headingIndex,
+        },
       };
     });
   },
@@ -618,6 +662,6 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
   },
 
   clearDocument() {
-    set({ tabs: [], activeTabId: null });
+    set({ tabs: [], activeTabId: null, activeHeadingByTabId: {} });
   },
 }));

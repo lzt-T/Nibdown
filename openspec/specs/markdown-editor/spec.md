@@ -116,6 +116,10 @@ The system SHALL generate a live, collapsible document outline from `H1`–`H6` 
 - **WHEN** a desktop user presses `Ctrl+Shift+L` (or `Cmd+Shift+L` on macOS) while a document is open
 - **THEN** the sidebar opens to the Outline tab when collapsed or on the Files tab, switches back to the Files tab when the Outline tab is already visible, and avoids colliding with editor formatting shortcuts such as `Mod+Shift+O`
 
+#### Scenario: Run scroll-spy only while outline is visible and isolate active-heading updates
+- **WHEN** the outline view is hidden (desktop sidebar collapsed or on the Files tab, or mobile drawer closed or on the Files tab)
+- **THEN** WYSIWYG and raw source editors SHALL NOT execute per-frame scroll-spy DOM queries or heading-position calculations while scrolling; when the outline view becomes visible, the active editor immediately synchronizes the current heading highlight without interrupting in-flight heading jumps; and active-heading index updates during scrolling SHALL NOT re-render the workspace shell, top bar, or editor panes
+
 ### Requirement: Configurable editor typography, layout width, default mode, and source view options
 The system SHALL allow users to configure body font size, desktop reading page width, default view mode for newly opened or created documents, and live source editor display toggles without remounting active editors or losing editing state.
 

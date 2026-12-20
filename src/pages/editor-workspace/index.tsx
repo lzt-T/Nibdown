@@ -380,15 +380,6 @@ export function EditorWorkspacePage() {
     [activeTab, activeCurrentMarkdown],
   );
   const effectiveSidebarTab: SidebarTab = activeTab ? sidebarTab : 'files';
-  const resolvedActiveHeadingIndex =
-    activeTab?.activeHeadingIndex !== null &&
-    activeTab?.activeHeadingIndex !== undefined &&
-    activeTab.activeHeadingIndex >= 0 &&
-    activeTab.activeHeadingIndex < headings.length
-      ? activeTab.activeHeadingIndex
-      : headings.length > 0
-        ? 0
-        : null;
 
   useEffect(() => {
     if (!activeTab && sidebarTab === 'outline') {
@@ -749,7 +740,7 @@ export function EditorWorkspacePage() {
             hasActiveDoc={activeTab !== null}
             docSessionKey={outlineResetKey}
             headings={headings}
-            activeHeadingIndex={resolvedActiveHeadingIndex}
+            activeTabId={activeTabId}
             workspaceRoot={workspaceRoot}
             fileTree={fileTree}
             activeDocPath={activeTab?.path ?? null}
@@ -819,7 +810,7 @@ export function EditorWorkspacePage() {
             activeTab={effectiveSidebarTab}
             docSessionKey={outlineResetKey}
             headings={headings}
-            activeHeadingIndex={resolvedActiveHeadingIndex}
+            activeTabId={activeTabId}
             workspaceRoot={workspaceRoot}
             fileTree={fileTree}
             activeDocPath={activeTab?.path ?? null}

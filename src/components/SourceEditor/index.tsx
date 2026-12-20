@@ -32,6 +32,7 @@ import {
   createSourceTheme,
 } from '@/components/SourceEditor/theme';
 import { useI18n } from '@/i18n/useI18n';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import type {
   EditorNavigationHandle,
   OutlineHeading,
@@ -95,6 +96,14 @@ export const SourceEditor = forwardRef<
   ref,
 ) {
   const i18n = useI18n();
+  // 细粒度订阅大纲可见性，并通过 ref 传给 EditorView 生命周期以避免切换抽屉/侧栏重建实例
+  const outlineVisible = useWorkspaceStore(
+    (state) =>
+      state.sidebarTab === 'outline' &&
+      (state.isMobile ? state.mobileDrawerOpen : state.sidebarOpen),
+  );
+  const outlineVisibleRef = useRef(outlineVisible);
+  outlineVisibleRef.current = outlineVisible;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -280,19 +289,10 @@ export const SourceEditor = forwardRef<
     viewRef.current = view;
 
     const scrollDom = view.scrollDOM;
-    let rafId: number | null = null;
-    const scheduleSync = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        syncActiveHeading(view);
-      });
-    };
     const releaseScrollLock = () => {
       scrollLockUntilRef.current = 0;
     };
 
-    scrollDom.addEventListener('scroll', scheduleSync, { passive: true });
     scrollDom.addEventListener('wheel', releaseScrollLock, { passive: true });
     scrollDom.addEventListener('touchstart', releaseScrollLock, {
       passive: true,
@@ -341,7 +341,7 @@ export const SourceEditor = forwardRef<
       scrollDom.removeEventListener('pointerdown', handleRestoreInterrupt);
       scrollDom.removeEventListener('keydown', handleRestoreInterrupt);
       scrollLockUntilRef.current = 0;
-      if (shouldSync) {
+      if (shouldSync && outlineVisibleRef.current) {
         syncActiveHeading(view);
       }
     };
@@ -354,7 +354,6 @@ export const SourceEditor = forwardRef<
       pendingRestoreSnapshotRef.current = null;
       revealEditor();
       scrollDom.scrollTop = 0;
-      scheduleSync();
     } else {
       parent.style.opacity = '0';
       pendingRestoreSnapshotRef.current = snapshot;
@@ -436,28 +435,47 @@ export const SourceEditor = forwardRef<
 
     return () => {
       cleanupRestore(false);
-      scrollDom.removeEventListener('scroll', scheduleSync);
       scrollDom.removeEventListener('wheel', releaseScrollLock);
       scrollDom.removeEventListener('touchstart', releaseScrollLock);
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-      }
       view.destroy();
       viewRef.current = null;
     };
   }, [syncActiveHeading]);
 
+  // 独立于 EditorView 创建流程按需挂接 Scroll-Spy，大纲可见时立即同步当前高亮
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !isActive) return;
+
+    if (headings.length === 0) {
+      lastActiveIndexRef.current = null;
+      notifyActiveHeading(null);
+      return;
+    }
+    if (!outlineVisible) return;
+
     lastActiveIndexRef.current = null;
-    const rafId = window.requestAnimationFrame(() => {
-      syncActiveHeading(view);
-    });
-    return () => {
-      window.cancelAnimationFrame(rafId);
+    const scrollDom = view.scrollDOM;
+    let rafId: number | null = null;
+
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        syncActiveHeading(view);
+      });
     };
-  }, [headings, isActive, syncActiveHeading]);
+
+    scrollDom.addEventListener('scroll', scheduleSync, { passive: true });
+    scheduleSync();
+
+    return () => {
+      scrollDom.removeEventListener('scroll', scheduleSync);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [headings, isActive, outlineVisible, notifyActiveHeading, syncActiveHeading]);
 
   useEffect(() => {
     const view = viewRef.current;

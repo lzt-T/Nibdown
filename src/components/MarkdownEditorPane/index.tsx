@@ -24,6 +24,7 @@ import type {
   OutlineHeading,
 } from '@/services/markdown/outline';
 import { tauriStorageAdapter } from '@/services/storage/tauriStorageAdapter';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import type { EditorScrollSnapshot } from '@/types/document';
 import type { AppLocale, ResolvedTheme } from '@/types/preferences';
 
@@ -100,6 +101,12 @@ const MarkdownEditorPaneBase = forwardRef<
   ref,
 ) {
   const i18n = useI18n();
+  // 仅在大纲视图实际可见时激活 Scroll-Spy；默认 files 页签下开关移动抽屉返回值恒为 false
+  const outlineVisible = useWorkspaceStore(
+    (state) =>
+      state.sidebarTab === 'outline' &&
+      (state.isMobile ? state.mobileDrawerOpen : state.sidebarOpen),
+  );
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollLockUntilRef = useRef(0);
   const cancelJumpRef = useRef<(() => void) | null>(null);
@@ -316,16 +323,47 @@ const MarkdownEditorPaneBase = forwardRef<
     [notifyActiveHeading],
   );
 
+  // 独立监听用户交互以释放跳转锁，并在文档切换或卸载时取消未完成的跳转动画
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
 
-    lastActiveIndexRef.current = null;
+    const releaseScrollLock = () => {
+      cancelJumpRef.current?.();
+      scrollLockUntilRef.current = 0;
+    };
+
+    container.addEventListener('wheel', releaseScrollLock, { passive: true });
+    container.addEventListener('touchstart', releaseScrollLock, {
+      passive: true,
+    });
+    container.addEventListener('pointerdown', releaseScrollLock, {
+      passive: true,
+    });
+
+    return () => {
+      cancelJumpRef.current?.();
+      container.removeEventListener('wheel', releaseScrollLock);
+      container.removeEventListener('touchstart', releaseScrollLock);
+      container.removeEventListener('pointerdown', releaseScrollLock);
+    };
+  }, [editorKey]);
+
+  // 仅在大纲可见时挂接 Scroll-Spy；cleanup 不得取消跳转，防止移动端点击标题关抽屉打断收敛
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
     if (headingsCount === 0) {
+      lastActiveIndexRef.current = null;
       notifyActiveHeading(null);
       return;
     }
+    if (!isActive || !outlineVisible) {
+      return;
+    }
 
+    lastActiveIndexRef.current = null;
     let rafId: number | null = null;
 
     const syncActiveHeading = () => {
@@ -354,33 +392,17 @@ const MarkdownEditorPaneBase = forwardRef<
       rafId = window.requestAnimationFrame(syncActiveHeading);
     };
 
-    const releaseScrollLock = () => {
-      cancelJumpRef.current?.();
-      scrollLockUntilRef.current = 0;
-    };
-
     container.addEventListener('scroll', scheduleSync, { passive: true });
-    container.addEventListener('wheel', releaseScrollLock, { passive: true });
-    container.addEventListener('touchstart', releaseScrollLock, {
-      passive: true,
-    });
-    container.addEventListener('pointerdown', releaseScrollLock, {
-      passive: true,
-    });
     // 等待 Milkdown 完成本帧渲染后再执行初始章节高亮同步
     scheduleSync();
 
     return () => {
-      cancelJumpRef.current?.();
       container.removeEventListener('scroll', scheduleSync);
-      container.removeEventListener('wheel', releaseScrollLock);
-      container.removeEventListener('touchstart', releaseScrollLock);
-      container.removeEventListener('pointerdown', releaseScrollLock);
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [editorKey, headingsCount, isActive, notifyActiveHeading]);
+  }, [editorKey, headingsCount, isActive, outlineVisible, notifyActiveHeading]);
 
   // 切换标签或重新挂载后基于顶级块锚点恢复阅读位置（抵御 content-visibility 估算高度漂移）
   const initialScrollTopRef = useRef(initialScrollTop);

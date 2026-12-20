@@ -44,7 +44,7 @@ interface SidebarTreeProps {
   hasActiveDoc: boolean;
   docSessionKey: string | number;
   headings: OutlineHeading[];
-  activeHeadingIndex: number | null;
+  activeTabId: string | null;
   workspaceRoot: string | null;
   fileTree: WorkspaceNode[];
   activeDocPath: string | null;
@@ -238,7 +238,7 @@ export function SidebarTree({
   hasActiveDoc,
   docSessionKey,
   headings,
-  activeHeadingIndex,
+  activeTabId,
   workspaceRoot,
   fileTree,
   activeDocPath,
@@ -310,7 +310,7 @@ export function SidebarTree({
             key={docSessionKey}
             variant="sidebar"
             headings={headings}
-            activeIndex={activeHeadingIndex}
+            activeTabId={activeTabId}
             onSelectHeading={onSelectHeading}
           />
         </div>

@@ -156,6 +156,54 @@ describe('documentStore & preferencesStore', () => {
     expect(useDocumentStore.getState().activeTabId).toBeNull();
   });
 
+  it('isolates activeHeadingByTabId from tabs reference and cleans it on reload, close, and clear', () => {
+    const idA = useDocumentStore.getState().openDocument({
+      path: 'D:/Notes/a.md',
+      name: 'a.md',
+      parentDir: 'D:/Notes',
+      content: '# A1\n## A2\n### A3',
+      readOnly: false,
+    });
+    const idB = useDocumentStore.getState().openDocument({
+      path: 'D:/Notes/b.md',
+      name: 'b.md',
+      parentDir: 'D:/Notes',
+      content: '# B1\n## B2',
+      readOnly: false,
+    });
+
+    const prevTabs = useDocumentStore.getState().tabs;
+    useDocumentStore.getState().setTabActiveHeading(idA, 2);
+    useDocumentStore.getState().setTabActiveHeading(idB, 1);
+
+    expect(useDocumentStore.getState().tabs).toBe(prevTabs);
+    expect(useDocumentStore.getState().activeHeadingByTabId[idA]).toBe(2);
+    expect(useDocumentStore.getState().activeHeadingByTabId[idB]).toBe(1);
+
+    const prevMap = useDocumentStore.getState().activeHeadingByTabId;
+    useDocumentStore.getState().setTabActiveHeading(idA, 2);
+    expect(useDocumentStore.getState().activeHeadingByTabId).toBe(prevMap);
+
+    // 重新加载已变更的非脏文档时重置该标签高亮索引
+    useDocumentStore.getState().openDocument({
+      path: 'D:/Notes/a.md',
+      name: 'a.md',
+      parentDir: 'D:/Notes',
+      content: '# A1 updated',
+      readOnly: false,
+    });
+    expect(useDocumentStore.getState().activeHeadingByTabId[idA]).toBeUndefined();
+    expect(useDocumentStore.getState().activeHeadingByTabId[idB]).toBe(1);
+
+    useDocumentStore.getState().setTabActiveHeading(idA, 0);
+    useDocumentStore.getState().closeTabs([idA]);
+    expect(useDocumentStore.getState().activeHeadingByTabId[idA]).toBeUndefined();
+    expect(useDocumentStore.getState().activeHeadingByTabId[idB]).toBe(1);
+
+    useDocumentStore.getState().clearDocument();
+    expect(useDocumentStore.getState().activeHeadingByTabId).toEqual({});
+  });
+
   it('updates tab paths in place on file or directory rename and supports lazy tab hydration', () => {
     const store = useDocumentStore.getState();
     const activeId = store.restoreLazyTabs(

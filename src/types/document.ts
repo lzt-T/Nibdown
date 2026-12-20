@@ -42,7 +42,6 @@ export interface DocumentTab {
   scrollTopSource: number;
   scrollAnchorWysiwyg: EditorScrollSnapshot | null;
   scrollAnchorSource: EditorScrollSnapshot | null;
-  activeHeadingIndex: number | null;
   /** 懒加载恢复的占位标签在首次激活完成磁盘读取前为 false */
   loaded: boolean;
   /** 内容重载或水合时递增，用于安全重建编辑器实例 */
