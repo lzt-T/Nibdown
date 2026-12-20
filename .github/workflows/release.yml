@@ -25,6 +25,7 @@ jobs:
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
+      is_prerelease: ${{ steps.resolve.outputs.is_prerelease }}
       release_id: ${{ steps.release.outputs.release_id }}
     steps:
       - name: Resolve and validate release tag
@@ -304,7 +305,7 @@ jobs:
         run: rm -f "${{ runner.temp }}/nibdown-release.keystore"
 
   finalize-updater-manifests:
-    name: Finalize Updater Manifests
+    name: Finalize Updater Manifests & Publish Release
     needs: [prepare, build-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
@@ -360,3 +361,19 @@ jobs:
             "${OUT_DIR}/latest.json" \
             "${OUT_DIR}/android-latest.json" \
             --clobber
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+        run: |
+          EDIT_ARGS=(release edit "$TAG" --draft=false)
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            EDIT_ARGS+=(--prerelease)
+          else
+            EDIT_ARGS+=(--latest)
+          fi
+          gh "${EDIT_ARGS[@]}"
+          echo "已正式发布 GitHub Release: $TAG (prerelease=$IS_PRERELEASE)"

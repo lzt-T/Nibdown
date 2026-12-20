@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Automates tag-triggered multi-platform release packaging, version consistency checks, Android release APK signing and verification, and Draft GitHub Release publishing for Nibdown.
+Automates tag-triggered multi-platform release packaging, version consistency checks, Android release APK signing and verification, and automated GitHub Release publishing for Nibdown.
 
 ## Requirements
 
@@ -43,16 +43,24 @@ The system SHALL sign the Android universal release APK using release keystore c
 - **WHEN** Gradle runs locally without Android release signing environment variables configured
 - **THEN** project configuration completes without error and debug builds continue to succeed using default debug signing
 
-### Requirement: Draft GitHub Release publishing and idempotent reruns
-The system SHALL attach all built artifacts to a single Draft GitHub Release per tag with auto-generated release notes and non-colliding filenames, and SHALL never publish the release automatically.
+### Requirement: Automated GitHub Release publishing and idempotent reruns
+The system SHALL stage all built artifacts and updater manifests in a single Draft GitHub Release per tag with auto-generated release notes and non-colliding filenames, and SHALL automatically publish the release only after all platform builds and updater manifest uploads succeed.
 
-#### Scenario: First release run creates a Draft Release
+#### Scenario: First release run creates a staging Draft Release
 - **WHEN** no release exists yet for the validated tag
-- **THEN** the preparation job creates a Draft GitHub Release with auto-generated notes, sets the prerelease flag when the tag contains `-`, and passes the release identifier to every build job
+- **THEN** the preparation job creates a Draft GitHub Release with auto-generated notes, sets the prerelease flag when the tag contains `-`, and passes the release identifier and prerelease flag to downstream jobs
+
+#### Scenario: Successful finalization publishes the release automatically
+- **WHEN** all desktop builds, the Android build, and both updater manifest uploads succeed
+- **THEN** the finalization job publishes the staged Draft Release (`--draft=false`), marking stable tags with `--latest` and prerelease tags with `--prerelease`
 
 #### Scenario: Rerun reuses the existing Draft Release and replaces matching assets
-- **WHEN** the release workflow is rerun for a tag that already has a Draft Release
+- **WHEN** the release workflow is rerun for a tag that already has an unpublished Draft Release
 - **THEN** the workflow reuses that Draft Release and overwrites matching artifact assets rather than creating duplicate releases or failing on filename conflicts
+
+#### Scenario: Rerun refuses to overwrite an already published release
+- **WHEN** the release workflow is rerun for a tag whose GitHub Release is already published
+- **THEN** the preparation job exits with a non-zero status and refuses to overwrite the published release
 
 #### Scenario: Architecture-distinct artifact filenames prevent collisions
 - **WHEN** Windows, macOS, Linux, and Android jobs upload release assets to the same Draft Release
@@ -78,11 +86,11 @@ The system SHALL generate and upload `latest.json` for desktop platforms and `an
 
 #### Scenario: Finalization job publishes desktop and Android manifests atomically
 - **WHEN** all desktop matrix builds and the Android release build succeed for a release tag
-- **THEN** the finalization job assembles `latest.json` (covering `windows-x86_64`, `darwin-aarch64`, `darwin-x86_64`, and `linux-x86_64` with asset URLs, `.sig` contents, publication timestamp, and release notes) and `android-latest.json` (containing `version`, `versionCode`, `notes`, `pub_date`, `url`, `sha256`, and `size`) and uploads both to the Draft Release with `--clobber`
+- **THEN** the finalization job assembles `latest.json` (covering `windows-x86_64`, `darwin-aarch64`, `darwin-x86_64`, and `linux-x86_64` with asset URLs, `.sig` contents, publication timestamp, and release notes) and `android-latest.json` (containing `version`, `versionCode`, `notes`, `pub_date`, `url`, `sha256`, and `size`), uploads both to the Draft Release with `--clobber`, and only then publishes the release automatically
 
 #### Scenario: Manifest generator fails on missing required asset or signature
 - **WHEN** any expected platform updater package, detached `.sig` file, or Android metadata input is missing during finalization
-- **THEN** the finalization job exits with a non-zero status naming the missing artifact rather than uploading an incomplete manifest
+- **THEN** the finalization job exits with a non-zero status naming the missing artifact rather than uploading an incomplete manifest or publishing an incomplete release
 
 #### Scenario: Rerun replaces both manifests idempotently
 - **WHEN** the release workflow is rerun for the same Draft Release tag

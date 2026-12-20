@@ -84,7 +84,7 @@ pnpm tauri android build --debug --apk
 
 ## 版本发布与自动打包
 
-推送语义化版本标签（`v*.*.*`，支持如 `v0.2.0-beta.1` 的预发布标签）时，GitHub Actions（[`.github/workflows/release.yml`](./.github/workflows/release.yml)）会自动并行构建 **Windows x64**、**macOS（Apple Silicon & Intel）**、**Linux x64（Ubuntu 22.04）** 与 **Android 已签名 Universal Release APK**，并挂载至同一条 **Draft GitHub Release**。Workflow 也支持通过 `workflow_dispatch` 传入已有 tag 手动重跑（幂等复用 Draft Release 并覆盖同名资产）。
+推送语义化版本标签（`v*.*.*`，支持如 `v0.2.0-beta.1` 的预发布标签）时，GitHub Actions（[`.github/workflows/release.yml`](./.github/workflows/release.yml)）会自动并行构建 **Windows x64**、**macOS（Apple Silicon & Intel）**、**Linux x64（Ubuntu 22.04）** 与 **Android 已签名 Universal Release APK**，构建期间暂存至同一条 **Draft GitHub Release**，全部平台产物及更新清单上传完毕后自动正式发布（正式版标记为 Latest，预发布版保持 Pre-release）。若构建失败会保留为 Draft Release，也支持通过 `workflow_dispatch` 传入已有 tag 手动重跑（幂等复用 Draft Release 并覆盖同名资产；已正式发布的 tag 仍拒绝覆盖）。
 
 ### 首次配置 Android 签名 Secrets
 
@@ -136,7 +136,7 @@ git tag v0.2.0
 git push origin main --tags
 ```
 
-工作流完成后，前往 GitHub Releases 页面核对 Draft Release 的自动生成更新日志、四端安装包、`.sig` 签名、`latest.json` 与 `android-latest.json` 是否齐全，确认无误后手动点击 **Publish release**。
+工作流全部成功后会自动生成并上传更新清单（`latest.json`、`android-latest.json`），随后自动正式发布 GitHub Release（正式版设为 Latest，预发布版保持 Pre-release），无需手动点击发布；若中途构建或清单校验失败，会保留为 Draft Release 以便排查后通过 `workflow_dispatch` 重跑。
 
 ### 安装包注意事项
 
