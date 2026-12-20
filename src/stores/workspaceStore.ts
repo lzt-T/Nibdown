@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isDesktopNarrowViewport } from '@/hooks/useDesktopNarrowViewport';
 import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
 
 interface WorkspaceState {
@@ -36,7 +37,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setEnvironment(isMobile) {
     set({
       isMobile,
-      sidebarOpen: !isMobile,
+      // 桌面端冷启动即处于窄窗时保持侧栏收起，避免异步初始化瞬间闪出浮层抽屉
+      sidebarOpen: !isMobile && !isDesktopNarrowViewport(),
     });
   },
 

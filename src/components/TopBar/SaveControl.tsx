@@ -26,6 +26,8 @@ interface SaveControlProps {
   saveStatus: DocumentSaveStatus;
   saveError: string | null;
   modKey: string;
+  /** 桌面极窄顶栏下以纯图标紧凑态展示 */
+  compact?: boolean;
   onSave: () => void;
   onToggleAutoSave: (enabled: boolean) => void;
 }
@@ -39,6 +41,7 @@ export function SaveControl({
   saveStatus,
   saveError,
   modKey,
+  compact = false,
   onSave,
   onToggleAutoSave,
 }: SaveControlProps) {
@@ -66,6 +69,96 @@ export function SaveControl({
       </DropdownMenuCheckboxItem>
     </DropdownMenuContent>
   );
+
+  // 桌面极窄顶栏紧凑态：仅保留状态图标触发器，下拉菜单内保留立即保存/重试与自动保存开关
+  if (compact) {
+    if (isAutoStatusMode && saveStatus === 'error') {
+      return (
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="bg-danger-soft text-destructive hover:bg-destructive/15 hover:text-destructive"
+                  aria-label={`${i18n.saveFailed}: ${i18n.retrySave}`}
+                >
+                  <AlertCircle className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>
+              <span>{saveError || i18n.saveFailed}</span>
+            </TooltipContent>
+          </Tooltip>
+          {menuContent}
+        </DropdownMenu>
+      );
+    }
+
+    if (isAutoStatusMode) {
+      const statusIcon =
+        saveStatus === 'saving' ? (
+          <Loader2 className="size-3.5 animate-spin text-accent-brand" />
+        ) : isDirty ? (
+          <Save className="size-3.5 text-muted-foreground" />
+        ) : (
+          <Check className="size-3.5 text-muted-foreground" />
+        );
+      const statusLabel =
+        saveStatus === 'saving'
+          ? i18n.saving
+          : isDirty
+            ? i18n.unsaved
+            : i18n.saved;
+
+      return (
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={statusLabel}
+                >
+                  {statusIcon}
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{statusLabel}</TooltipContent>
+          </Tooltip>
+          {menuContent}
+        </DropdownMenu>
+      );
+    }
+
+    return (
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant={isDirty && !readOnly ? 'default' : 'ghost'}
+                size="icon-sm"
+                aria-label={i18n.save}
+              >
+                <Save className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>
+            <span>{i18n.save}</span>
+            <kbd className="rounded-[4px] bg-surface px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+              {modKey}S
+            </kbd>
+          </TooltipContent>
+        </Tooltip>
+        {menuContent}
+      </DropdownMenu>
+    );
+  }
 
   // 自动保存开启且已落盘可写：失败态展示柔红分裂重试控件，常规态展示轻量状态下拉
   if (isAutoStatusMode) {

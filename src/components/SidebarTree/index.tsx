@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DocumentOutline } from '@/components/DocumentOutline';
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -40,6 +41,10 @@ import type { SidebarTab, WorkspaceNode } from '@/types/workspace';
 
 interface SidebarTreeProps {
   collapsed: boolean;
+  /** 桌面窄窗下是否以左侧浮层抽屉形式呈现 */
+  overlay?: boolean;
+  /** 浮层抽屉关闭回调 */
+  onCloseOverlay?: () => void;
   activeTab: SidebarTab;
   hasActiveDoc: boolean;
   docSessionKey: string | number;
@@ -231,9 +236,11 @@ function TreeNodeRow({
   );
 }
 
-/** 桌面端可折叠工作区托盘侧边栏（两层 48px+44px 与右侧浮页严格齐平） */
+/** 桌面端可折叠工作区托盘侧边栏（宽屏两层 48px+44px 齐平浮页，窄窗可切换为左侧浮层抽屉） */
 export function SidebarTree({
   collapsed,
+  overlay = false,
+  onCloseOverlay,
   activeTab,
   hasActiveDoc,
   docSessionKey,
@@ -259,13 +266,60 @@ export function SidebarTree({
     workspaceRoot?.split(/[\\/]/).filter(Boolean).pop() ||
     i18n.sidebarRecentTitle;
 
-  return (
-    <aside
-      className={cn(
-        'flex w-[256px] shrink-0 flex-col bg-tray transition-[margin-left,opacity] duration-200 ease-out',
-        collapsed && 'pointer-events-none -ml-[256px] opacity-0',
-      )}
-    >
+  const closeOverlay = () => {
+    if (overlay) {
+      onCloseOverlay?.();
+    }
+  };
+
+  /** 浮层模式下先关闭抽屉再延迟一帧开启弹窗，规避 Radix 嵌套 Overlay 锁定残留 */
+  const runOverlayModalAction = (action: () => void) => {
+    if (!overlay) {
+      action();
+      return;
+    }
+    onCloseOverlay?.();
+    window.setTimeout(action, 0);
+  };
+
+  const handleSelectFile = (path: string) => {
+    closeOverlay();
+    onSelectFile(path);
+  };
+
+  const handleSelectHeading = (heading: OutlineHeading) => {
+    closeOverlay();
+    onSelectHeading(heading);
+  };
+
+  const handleSelectRecentWorkspace = (path: string) => {
+    closeOverlay();
+    onSelectRecentWorkspace(path);
+  };
+
+  const handleOpenFolder = () => {
+    closeOverlay();
+    onOpenFolder();
+  };
+
+  const handleCreateFile = (parentDir: string) => {
+    runOverlayModalAction(() => onCreateFile(parentDir));
+  };
+
+  const handleCreateFolder = (parentDir: string) => {
+    runOverlayModalAction(() => onCreateFolder(parentDir));
+  };
+
+  const handleRenameEntry = (node: WorkspaceNode) => {
+    runOverlayModalAction(() => onRenameEntry(node));
+  };
+
+  const handleDeleteEntry = (node: WorkspaceNode) => {
+    runOverlayModalAction(() => onDeleteEntry(node));
+  };
+
+  const sidebarContent = (
+    <>
       {/* 第一层 48px：对齐右侧 10px 顶距 + 38px 标签栏 */}
       <div className="flex h-[48px] shrink-0 select-none items-end px-3 pb-[6px]">
         <div
@@ -308,10 +362,10 @@ export function SidebarTree({
         <div className="flex min-h-0 flex-1 flex-col">
           <DocumentOutline
             key={docSessionKey}
-            variant="sidebar"
+            variant={overlay ? 'drawer' : 'sidebar'}
             headings={headings}
             activeTabId={activeTabId}
-            onSelectHeading={onSelectHeading}
+            onSelectHeading={handleSelectHeading}
           />
         </div>
       ) : (
@@ -331,7 +385,7 @@ export function SidebarTree({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => onCreateFile(workspaceRoot)}
+                      onClick={() => handleCreateFile(workspaceRoot)}
                       aria-label={i18n.newNote}
                     >
                       <FilePlus2 className="size-3.5" />
@@ -345,7 +399,7 @@ export function SidebarTree({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => onCreateFolder(workspaceRoot)}
+                      onClick={() => handleCreateFolder(workspaceRoot)}
                       aria-label={i18n.newFolder}
                     >
                       <FolderPlus className="size-3.5" />
@@ -360,7 +414,7 @@ export function SidebarTree({
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    onClick={onOpenFolder}
+                    onClick={handleOpenFolder}
                     aria-label={i18n.openFolder}
                   >
                     <FolderOpen className="size-3.5" />
@@ -380,11 +434,11 @@ export function SidebarTree({
                     node={node}
                     depth={0}
                     activeDocPath={activeDocPath}
-                    onSelectFile={onSelectFile}
-                    onCreateFile={onCreateFile}
-                    onCreateFolder={onCreateFolder}
-                    onRenameEntry={onRenameEntry}
-                    onDeleteEntry={onDeleteEntry}
+                    onSelectFile={handleSelectFile}
+                    onCreateFile={handleCreateFile}
+                    onCreateFolder={handleCreateFolder}
+                    onRenameEntry={handleRenameEntry}
+                    onDeleteEntry={handleDeleteEntry}
                   />
                 ))}
               </div>
@@ -400,7 +454,7 @@ export function SidebarTree({
                         key={item.path}
                         type="button"
                         className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                        onClick={() => onSelectRecentWorkspace(item.path)}
+                        onClick={() => handleSelectRecentWorkspace(item.path)}
                         title={item.path}
                       >
                         <Folder className="size-3.5 shrink-0" />
@@ -425,7 +479,7 @@ export function SidebarTree({
                         key={item.path}
                         type="button"
                         className="flex w-full items-center gap-1.5 rounded-sm border-none bg-transparent px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
-                        onClick={() => onSelectFile(item.path)}
+                        onClick={() => handleSelectFile(item.path)}
                         title={item.path}
                       >
                         <FileText className="size-3.5 shrink-0" />
@@ -439,6 +493,41 @@ export function SidebarTree({
           </div>
         </>
       )}
+    </>
+  );
+
+  if (overlay) {
+    return (
+      <Sheet
+        open={!collapsed}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) onCloseOverlay?.();
+        }}
+      >
+        <SheetContent
+          side="left"
+          className="w-[min(82vw,280px)]"
+          aria-describedby={undefined}
+        >
+          <SheetTitle className="sr-only">
+            {activeTab === 'outline'
+              ? i18n.sidebarTabOutline
+              : i18n.workspaceTitle}
+          </SheetTitle>
+          {sidebarContent}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <aside
+      className={cn(
+        'flex w-[256px] shrink-0 flex-col bg-tray transition-[margin-left,opacity] duration-200 ease-out',
+        collapsed && 'pointer-events-none -ml-[256px] opacity-0',
+      )}
+    >
+      {sidebarContent}
     </aside>
   );
 }

@@ -752,7 +752,7 @@ const MarkdownEditorPaneBase = forwardRef<
       ref={scrollContainerRef}
       className={cn(
         'flex min-h-0 flex-1 flex-col overflow-y-auto',
-        isMobile ? 'px-3.5 pt-3' : 'px-8 pt-6',
+        isMobile ? 'px-3.5 pt-3' : 'px-3.5 pt-3 md:px-8 md:pt-6',
       )}
       onMouseDown={handleCanvasMouseDown}
       onInputCapture={() => {

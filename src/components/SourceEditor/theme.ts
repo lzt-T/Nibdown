@@ -64,6 +64,20 @@ export function createSourceTheme(
         padding: '0 6px 0 8px',
         fontSize: '0.85em',
       },
+      // 桌面窄窗通过媒体查询收紧源码留白，避免拖拽跨断点时重建编辑器实例
+      ...(!isMobile
+        ? {
+            '@media (max-width: 767px)': {
+              '.cm-content': {
+                padding: '12px 14px 40px',
+              },
+              '.cm-gutters': {
+                paddingTop: '12px',
+                paddingBottom: '40px',
+              },
+            },
+          }
+        : {}),
       '.cm-activeLineGutter': {
         backgroundColor: activeLineBg,
         color: 'var(--nb-text-secondary)',

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -29,6 +29,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -71,6 +72,22 @@ interface TopBarProps {
   onToggleAutoSave: (enabled: boolean) => void;
   onSelectTheme: (theme: ThemePreference) => void;
   onOpenSettings: () => void;
+}
+
+/** 桌面顶栏基于自身实际宽度的响应密度档位 */
+export type DesktopTopBarDensity = 'wide' | 'medium' | 'compact';
+
+/** 桌面顶栏宽度档位阈值（像素） */
+const TOPBAR_WIDE_MIN_WIDTH = 620;
+const TOPBAR_MEDIUM_MIN_WIDTH = 440;
+
+/** 根据桌面顶栏容器可用宽度映射布局档位，避免对称三列在窄浮页中双向重叠 */
+export function resolveDesktopTopBarDensity(
+  width: number,
+): DesktopTopBarDensity {
+  if (width >= TOPBAR_WIDE_MIN_WIDTH) return 'wide';
+  if (width >= TOPBAR_MEDIUM_MIN_WIDTH) return 'medium';
+  return 'compact';
 }
 
 const THEME_ICON_MAP = {
@@ -126,6 +143,39 @@ export const TopBar = memo(function TopBar({
   const i18n = useI18n();
   const ThemeIcon = THEME_ICON_MAP[theme];
   const modKey = isMacPlatform() ? '⌘' : 'Ctrl+';
+  const desktopHeaderRef = useRef<HTMLElement | null>(null);
+  const [desktopDensity, setDesktopDensity] =
+    useState<DesktopTopBarDensity>('wide');
+
+  // 使用 ResizeObserver 监听桌面顶栏自身实际宽度（同时响应窗口缩放与侧栏开闭，不依赖 CSS @container）
+  useLayoutEffect(() => {
+    if (isMobile) return;
+    const headerEl = desktopHeaderRef.current;
+    if (!headerEl) return;
+
+    const syncWidth = (width: number) => {
+      if (width <= 0) return;
+      const next = resolveDesktopTopBarDensity(width);
+      setDesktopDensity((prev) => (prev === next ? prev : next));
+    };
+
+    syncWidth(headerEl.getBoundingClientRect().width);
+
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const measuredWidth =
+        entries[0]?.contentRect.width ?? headerEl.getBoundingClientRect().width;
+      syncWidth(measuredWidth);
+    });
+    observer.observe(headerEl);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [isMobile]);
 
   const themeLabelMap: Record<ThemePreference, string> = {
     light: i18n.themeLight,
@@ -339,8 +389,26 @@ export const TopBar = memo(function TopBar({
     );
   }
 
+  const isWide = desktopDensity === 'wide';
+  const isCompact = desktopDensity === 'compact';
+  const showMediumMeta =
+    desktopDensity === 'medium' && (!hideDocTitle || (docName !== null && readOnly));
+  const showWideMeta =
+    isWide && (!hideDocTitle || (docName !== null && (docParentLabel !== null || readOnly)));
+
   return (
-    <header className="grid h-[44px] min-h-[44px] select-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-border bg-sheet px-3">
+    <header
+      ref={desktopHeaderRef}
+      data-density={desktopDensity}
+      className={cn(
+        'h-[44px] min-h-[44px] select-none items-center overflow-hidden border-b border-border bg-sheet',
+        isWide
+          ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 px-3'
+          : isCompact
+            ? 'flex justify-between gap-1.5 px-2'
+            : 'flex justify-between gap-2 px-2.5',
+      )}
+    >
       <div className="flex min-w-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -356,54 +424,58 @@ export const TopBar = memo(function TopBar({
           <TooltipContent>{i18n.toggleSidebar}</TooltipContent>
         </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onOpenFolder}
-              aria-label={i18n.openFolder}
-            >
-              <FolderOpen className="size-[15px]" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{i18n.openFolder}</TooltipContent>
-        </Tooltip>
+        {!isCompact && (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={onOpenFolder}
+                  aria-label={i18n.openFolder}
+                >
+                  <FolderOpen className="size-[15px]" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{i18n.openFolder}</TooltipContent>
+            </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onOpenFile}
-              aria-label={i18n.openFile}
-            >
-              <File className="size-[15px]" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <span>{i18n.openFile}</span>
-            <kbd className="rounded-[4px] bg-surface px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
-              {modKey}O
-            </kbd>
-          </TooltipContent>
-        </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={onOpenFile}
+                  aria-label={i18n.openFile}
+                >
+                  <File className="size-[15px]" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <span>{i18n.openFile}</span>
+                <kbd className="rounded-[4px] bg-surface px-1 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+                  {modKey}O
+                </kbd>
+              </TooltipContent>
+            </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onCreateNote}
-              aria-label={i18n.newNote}
-            >
-              <FilePlus2 className="size-[15px]" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{i18n.newNote}</TooltipContent>
-        </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={onCreateNote}
+                  aria-label={i18n.newNote}
+                >
+                  <FilePlus2 className="size-[15px]" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{i18n.newNote}</TooltipContent>
+            </Tooltip>
+          </>
+        )}
 
-        {(!hideDocTitle || (docName && (docParentLabel || readOnly))) && (
+        {(showWideMeta || showMediumMeta) && (
           <>
             <span
               aria-hidden="true"
@@ -430,7 +502,7 @@ export const TopBar = memo(function TopBar({
               )}
               {hideDocTitle && docName && (
                 <div className="flex min-w-0 items-center gap-2">
-                  {docParentLabel && (
+                  {isWide && docParentLabel && (
                     <span
                       className="flex min-w-0 max-w-[260px] items-center gap-1.5 text-[12px] leading-tight text-text-muted"
                       title={docParentLabel}
@@ -444,7 +516,7 @@ export const TopBar = memo(function TopBar({
                   )}
                 </div>
               )}
-              {!hideDocTitle && docName && docParentLabel && (
+              {isWide && !hideDocTitle && docName && docParentLabel && (
                 <span className="max-w-[240px] truncate text-[11px] leading-tight text-text-muted">
                   {docParentLabel}
                 </span>
@@ -454,42 +526,53 @@ export const TopBar = memo(function TopBar({
         )}
       </div>
 
-      <div className="flex items-center justify-center">{modeSwitcher}</div>
+      <div className="flex shrink-0 items-center justify-center">
+        {modeSwitcher}
+      </div>
 
-      <div className="flex min-w-0 items-center justify-end gap-1">
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={i18n.themeMenu}
-                >
-                  <ThemeIcon className="size-[15px]" />
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>{i18n.themeMenu}</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent
-            align="end"
-            onCloseAutoFocus={(event) => event.preventDefault()}
-          >
-            <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={theme}
-              onValueChange={(value) => onSelectTheme(value as ThemePreference)}
+      <div
+        className={cn(
+          'flex items-center justify-end gap-1',
+          isWide ? 'min-w-0' : 'shrink-0',
+        )}
+      >
+        {!isCompact && (
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={i18n.themeMenu}
+                  >
+                    <ThemeIcon className="size-[15px]" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{i18n.themeMenu}</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent
+              align="end"
+              onCloseAutoFocus={(event) => event.preventDefault()}
             >
-              {THEME_OPTIONS.map(({ value, icon: Icon }) => (
-                <DropdownMenuRadioItem key={value} value={value}>
-                  <Icon />
-                  <span>{themeLabelMap[value]}</span>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={theme}
+                onValueChange={(value) =>
+                  onSelectTheme(value as ThemePreference)
+                }
+              >
+                {THEME_OPTIONS.map(({ value, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    <Icon />
+                    <span>{themeLabelMap[value]}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
         {docName && (
           <SaveControl
@@ -500,9 +583,64 @@ export const TopBar = memo(function TopBar({
             saveStatus={saveStatus}
             saveError={saveError}
             modKey={modKey}
+            compact={isCompact}
             onSave={onSave}
             onToggleAutoSave={onToggleAutoSave}
           />
+        )}
+
+        {isCompact && (
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={i18n.moreActions}
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{i18n.moreActions}</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent
+              align="end"
+              collisionPadding={8}
+              className="min-w-[188px]"
+              onCloseAutoFocus={(event) => event.preventDefault()}
+            >
+              <DropdownMenuItem onSelect={onOpenFolder}>
+                <FolderOpen />
+                <span>{i18n.openFolder}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onOpenFile}>
+                <File />
+                <span>{i18n.openFile}</span>
+                <DropdownMenuShortcut>{modKey}O</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onCreateNote}>
+                <FilePlus2 />
+                <span>{i18n.newNote}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{i18n.themeMenu}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={theme}
+                onValueChange={(value) =>
+                  onSelectTheme(value as ThemePreference)
+                }
+              >
+                {THEME_OPTIONS.map(({ value, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    <Icon />
+                    <span>{themeLabelMap[value]}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         <Tooltip>

@@ -24,6 +24,7 @@ import { UnsavedDialog } from '@/components/UnsavedDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { Button } from '@/components/ui/button';
 import { useAutoSave, WYSIWYG_FLUSH_DELAY_MS } from '@/hooks/useAutoSave';
+import { useDesktopNarrowViewport } from '@/hooks/useDesktopNarrowViewport';
 import { useDirtyGuard } from '@/hooks/useDirtyGuard';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useThemeSync } from '@/hooks/useThemeSync';
@@ -210,6 +211,7 @@ export function EditorWorkspacePage() {
   const fileTree = useWorkspaceStore((state) => state.fileTree);
   const sidebarOpen = useWorkspaceStore((state) => state.sidebarOpen);
   const sidebarTab = useWorkspaceStore((state) => state.sidebarTab);
+  const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
   const toggleSidebar = useWorkspaceStore((state) => state.toggleSidebar);
   const setSidebarTab = useWorkspaceStore((state) => state.setSidebarTab);
   const toggleOutlinePanel = useWorkspaceStore(
@@ -274,6 +276,10 @@ export function EditorWorkspacePage() {
   const [cachedTabIds, setCachedTabIds] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const isNarrowDesktop = useDesktopNarrowViewport(isMobile);
+  const prevNarrowDesktopRef = useRef<boolean | null>(null);
+  const wideSidebarOpenRef = useRef(true);
+
   const editorMainRef = useRef<HTMLElement | null>(null);
   const navHandlesRef = useRef<Map<string, EditorNavigationHandle>>(new Map());
   const lastWysiwygInputAtRef = useRef(0);
@@ -332,6 +338,31 @@ export function EditorWorkspacePage() {
 
   useThemeSync();
   useViewportAvoidance(isMobile);
+
+  // 桌面宽窄切换时自动收起/恢复侧边栏，避免窄窗下浮页被挤压，同时记住宽屏偏好
+  useEffect(() => {
+    if (isMobile) {
+      prevNarrowDesktopRef.current = null;
+      return;
+    }
+    const prev = prevNarrowDesktopRef.current;
+    prevNarrowDesktopRef.current = isNarrowDesktop;
+
+    if (prev === null) {
+      if (isNarrowDesktop) {
+        wideSidebarOpenRef.current = true;
+        setSidebarOpen(false);
+      }
+      return;
+    }
+
+    if (!prev && isNarrowDesktop) {
+      wideSidebarOpenRef.current = useWorkspaceStore.getState().sidebarOpen;
+      setSidebarOpen(false);
+    } else if (prev && !isNarrowDesktop) {
+      setSidebarOpen(wideSidebarOpenRef.current);
+    }
+  }, [isMobile, isNarrowDesktop, setSidebarOpen]);
 
   const autoSaveController = useAutoSave({
     saveUntitledAs: async (suggestedName, content, onBeforeWrite) => {
@@ -504,6 +535,10 @@ export function EditorWorkspacePage() {
       toggleSidebar();
     }
   }, [toggleSidebar]);
+
+  const handleCloseSidebarOverlay = useCallback(() => {
+    setSidebarOpen(false);
+  }, [setSidebarOpen]);
 
   const handleOpenTabSwitcher = useCallback(() => {
     useWorkspaceStore.getState().setMobileTabSwitcherOpen(true);
@@ -736,6 +771,8 @@ export function EditorWorkspacePage() {
         <>
           <SidebarTree
             collapsed={!sidebarOpen}
+            overlay={isNarrowDesktop}
+            onCloseOverlay={handleCloseSidebarOverlay}
             activeTab={effectiveSidebarTab}
             hasActiveDoc={activeTab !== null}
             docSessionKey={outlineResetKey}
@@ -771,7 +808,7 @@ export function EditorWorkspacePage() {
           <div
             className={cn(
               'flex min-h-0 min-w-0 flex-1 flex-col transition-[padding] duration-200',
-              sidebarOpen ? 'py-2.5 pr-2.5 pl-0' : 'p-2.5',
+              !isNarrowDesktop && sidebarOpen ? 'py-2.5 pr-2.5 pl-0' : 'p-2.5',
             )}
           >
             {hasOpenTabs && (
