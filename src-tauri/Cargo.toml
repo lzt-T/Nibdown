@@ -1,6 +1,6 @@
 [package]
 name = "nibdown"
-version = "0.3.2"
+version = "0.4.0"
 description = "An open-source, lightweight, local-first cross-platform Markdown editor"
 authors = ["Nibdown Contributors"]
 edition = "2021"
